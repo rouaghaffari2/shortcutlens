@@ -1,8 +1,13 @@
-﻿data/
+﻿Donnees/
+ISIC_2019_Training_Input/
+
 outputs/**
 !outputs/*/
 !outputs/*/results_*.json
+
 __pycache__/
 *.pyc
 .venv/
 .ipynb_checkpoints/
+.DS_Store
+*.zip
