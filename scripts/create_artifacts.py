@@ -1,8 +1,9 @@
-
 from pathlib import Path
 import numpy as np
 import pandas as pd
 from PIL import Image, ImageDraw, ImageOps
+
+from paths import photo_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -94,7 +95,7 @@ def main():
             & (splits["split"] == "val")
         ].iloc[0]
 
-        with Image.open(row["image_path"]) as raw:
+        with Image.open(photo_path(row)) as raw:
             clean = prepare_image(raw, label, False)
             marked = prepare_image(raw, label, True)
 

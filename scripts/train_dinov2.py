@@ -26,20 +26,13 @@ from sklearn.preprocessing import StandardScaler
 from transformers import AutoImageProcessor, AutoModel
 
 from create_artifacts import COLORS, prepare_image
+from paths import photo_path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_ID = "facebook/dinov2-small"
 CLASSES = list(COLORS)
 CHUNK_SIZE = 128
 SEED = 42
-
-
-def photo_path(row):
-    # Ne dépend pas du chemin absolu enregistré sur l'ordinateur de Gabriel.
-    path = ROOT / "Donnees" / "archive" / row.label / f"{row.image}.jpg"
-    if not path.is_file():
-        raise FileNotFoundError(f"Image manquante : {path}")
-    return path
 
 
 def load_variant(row, variant):
