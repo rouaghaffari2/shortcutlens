@@ -1,5 +1,11 @@
-﻿Donnees/
+﻿data/
+Donnees/
 ISIC_2019_Training_Input/
+
+outputs/**
+outputs/
+!outputs/*/
+!outputs/*/results_*.json
 
 __pycache__/
 *.pyc
