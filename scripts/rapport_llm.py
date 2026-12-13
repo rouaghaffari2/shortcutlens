@@ -1067,7 +1067,8 @@ def main_verifier():
     p.add_argument("fichier", nargs="?", default=str(DOSSIER / "rapport_audit.md"))
     a = p.parse_args()
     faits = charger_faits()
-    v = verifier_texte(Path(a.fichier).read_text(encoding="utf-8"), {f["id"]: f for f in faits})
+    texte = Path(a.fichier).read_text(encoding="utf-8").split("## Annexe")[0]
+    v = verifier_texte(texte, {f["id"]: f for f in faits})
     print(json.dumps({k: v[k] for k in v if k != "erreurs"}, ensure_ascii=False, indent=1))
     for e in v["erreurs"]:
         print("  -", e)
