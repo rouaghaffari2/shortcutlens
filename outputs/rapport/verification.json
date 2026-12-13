@@ -1,0 +1,320 @@
+{
+  "backend": "gemini",
+  "modele": "gemini-3.5-flash-lite",
+  "temperature": 0.2,
+  "best_of_n": 3,
+  "corrections": 2,
+  "juge": true,
+  "total": {
+    "affirmations_sourcees": 60,
+    "justes": 60,
+    "fausses": 0,
+    "sources_inexistantes": 0,
+    "nombres_non_sources": 0,
+    "taux_exactitude": 1.0,
+    "taux_hallucination": 0.0,
+    "problemes_sens_avant": 0,
+    "problemes_sens_apres": 0
+  },
+  "sections": [
+    {
+      "titre": "1. Contexte et protocole",
+      "texte": "L'objectif de cette étude est de vérifier si un classifieur de lésions cutanées s'appuie sur des raccourcis visuels (artefacts) plutôt que sur la lésion elle-même. La méthode repose sur un encodeur DINOv2-small fige associé à une tête de classification légère, telle qu'une régression logistique. Dans la première partie, un petit carré de couleur corrélé à la classe est ajouté à une partie des images d'entraînement, ce qui fournit une vérité terrain ; cela permet de comparer un modèle propre sans carré et un modèle biaisé. La seconde partie s'intéresse aux artefacts naturels, comme le cadre noir du dermatoscope et la règle. \n\nLe découpage des données sépare l'entraînement, la validation et un test final indépendant, ce dernier étant lancé une seule fois après avoir figé tous les choix. Pour la régression logistique en validation, l'ensemble d'entraînement comporte 4294 [F003] images, dont 3866 [F004] images marquées, et l'ensemble de validation comprend 845 [F006] images. Sur ce jeu de validation, le modèle propre atteint une exactitude de 49,6 % [F012] avec le carré de la bonne couleur, et de 47,3 % [F015] avec le carré de la mauvaise couleur. L'analyse de la triche par la couleur du carré porte sur 845 [F279] images réparties en 406 [F280] groupes. Enfin, l'évaluation sur le jeu de test final par régression logistique utilise 848 [F070] images.",
+      "verification": {
+        "affirmations_sourcees": 8,
+        "justes": 8,
+        "fausses": 0,
+        "sources_inexistantes": 0,
+        "nombres_non_sources": 0,
+        "taux_exactitude": 1.0,
+        "taux_hallucination": 0.0,
+        "erreurs": []
+      },
+      "historique": [
+        {
+          "affirmations_sourcees": 8,
+          "justes": 8,
+          "fausses": 0,
+          "sources_inexistantes": 0,
+          "nombres_non_sources": 0,
+          "taux_exactitude": 1.0,
+          "taux_hallucination": 0.0,
+          "erreurs": []
+        }
+      ],
+      "faits": [
+        "F003",
+        "F004",
+        "F006",
+        "F012",
+        "F015",
+        "F070",
+        "F071",
+        "F279",
+        "F280"
+      ],
+      "versions_generees": 3,
+      "problemes_sens_avant": 0,
+      "problemes_sens_apres": 0
+    },
+    {
+      "titre": "2. Performance de classification",
+      "texte": "Sur l'ensemble de TEST final évalué par régression logistique, le modèle propre affiche une balanced accuracy stable qu'il soit confronté à l'absence de carré (0,4969 [F075]), à un carré de la bonne couleur (0,5051 [F078]) ou à un carré de la mauvaise couleur (0,4772 [F081]). Le modèle biaisé montre en revanche une dépendance nette au raccourci : sa performance s'élève à 0,5807 [F091] avec un carré de la bonne couleur, mais chute à 0,4291 [F094] avec un carré de la mauvaise couleur, et atteint 0,4722 [F088] sans carré. \n\nEn validation, le classifieur MLP confirme cette tendance. Le modèle propre y obtient une balanced accuracy de 0,5491 [F044] sans carré, de 0,5175 [F047] avec la bonne couleur et de 0,5123 [F050] avec la mauvaise couleur, tandis que le modèle biaisé atteint 0,6449 [F060] avec la bonne couleur et redescend à 0,5132 [F063] avec la mauvaise couleur. \n\nLe niveau absolu de ces performances demeure modeste, ce qui s'explique par la présence de huit classes déséquilibrées et par l'utilisation d'une tête simple sur des représentations figées. Ces scores ne remettent pas en cause la démarche, l'objectif du projet étant l'audit et non la recherche d'une performance maximale.",
+      "verification": {
+        "affirmations_sourcees": 11,
+        "justes": 11,
+        "fausses": 0,
+        "sources_inexistantes": 0,
+        "nombres_non_sources": 0,
+        "taux_exactitude": 1.0,
+        "taux_hallucination": 0.0,
+        "erreurs": []
+      },
+      "historique": [
+        {
+          "affirmations_sourcees": 11,
+          "justes": 11,
+          "fausses": 0,
+          "sources_inexistantes": 0,
+          "nombres_non_sources": 0,
+          "taux_exactitude": 1.0,
+          "taux_hallucination": 0.0,
+          "erreurs": []
+        }
+      ],
+      "faits": [
+        "F013",
+        "F044",
+        "F047",
+        "F050",
+        "F060",
+        "F063",
+        "F075",
+        "F078",
+        "F081",
+        "F088",
+        "F091",
+        "F094"
+      ],
+      "versions_generees": 3,
+      "problemes_sens_avant": 0,
+      "problemes_sens_apres": 0
+    },
+    {
+      "titre": "3. Preuve que le modèle biaisé triche",
+      "texte": "L'argument central de cet audit repose sur l'observation des modifications de prédiction lorsque l'on altère uniquement la couleur du carré synthétique. Pour la régression logistique, le modèle biaisé présente un taux de modification des prédictions de 28,05 % [F362], contre 6,63 % [F354] pour le modèle propre. L'intervalle de confiance bootstrap par groupe de lésions pour la différence de différence exclut zéro, avec une borne basse de 0,1304 [F305] et une borne haute de 0,2158 [F306], confirmant une preuve statistique formelle de triche et non une simple variation aléatoire. \n\nLes résultats obtenus avec le perceptron multicouche (MLP) confirment cette tendance, avec un intervalle de confiance bootstrap dont la borne basse s'établit à 0,0982 [F340] et la borne haute à 0,1538 [F341]. Enfin, le score de sensibilité à la couleur (TV) sépare nettement les deux approches : le modèle propre enregistre une moyenne de 0,0587 [F350], tandis que le comportement du classifieur biaisé traduit une dépendance marquée aux artefacts visuels introduits dans l'environnement des lésions cutanées.",
+      "verification": {
+        "affirmations_sourcees": 7,
+        "justes": 7,
+        "fausses": 0,
+        "sources_inexistantes": 0,
+        "nombres_non_sources": 0,
+        "taux_exactitude": 1.0,
+        "taux_hallucination": 0.0,
+        "erreurs": []
+      },
+      "historique": [
+        {
+          "affirmations_sourcees": 7,
+          "justes": 7,
+          "fausses": 0,
+          "sources_inexistantes": 0,
+          "nombres_non_sources": 0,
+          "taux_exactitude": 1.0,
+          "taux_hallucination": 0.0,
+          "erreurs": []
+        }
+      ],
+      "faits": [
+        "F285",
+        "F301",
+        "F302",
+        "F305",
+        "F306",
+        "F336",
+        "F337",
+        "F340",
+        "F341",
+        "F350",
+        "F353",
+        "F354",
+        "F361",
+        "F362"
+      ],
+      "versions_generees": 3,
+      "problemes_sens_avant": 0,
+      "problemes_sens_apres": 0
+    },
+    {
+      "titre": "4. Détection des raccourcis par ShortcutLens",
+      "texte": "Sur le jeu de test final, le détecteur combiné ShortcutLens atteint une AUROC de 0,90 [F181]. Il surpasse nettement la confiance du softmax (0,74 [F169]), le déplacement de la représentation DINOv2 mesuré par le signal latent seul (0,57 [F175]), et le contrôle aléatoire par masque de même taille (0,43 [F178]) qui reste au niveau du hasard. Il fait également un peu mieux que la chute de probabilité quand on masque l'artefact mesurée par le signal de prédiction seul (0,87 [F172]). \n\nConcernant la validation, l'intervalle de confiance à 95 % de l'AUROC du détecteur combiné s'établit entre 0,88 [F208] et 0,91 [F209] pour la régression logistique (qui atteint une AUROC de 0,90 [F121]), et entre 0,89 [F252] et 0,94 [F253] pour le MLP (qui atteint une AUROC de 0,91 [F151]). L'AUPRC du détecteur combiné sur le test final se situe à 0,48 [F182], ce qui est bien au-dessus du hasard mais reste modéré, traduisant l'existence de fausses alertes à un seuil donné. Enfin, les raccourcis identifiés par le témoin modèle propre restent minoritaires parmi les prédictions, avec une part de 5,1 % [F128] pour la régression logistique et de 3,7 % [F158] pour le MLP.",
+      "verification": {
+        "affirmations_sourcees": 14,
+        "justes": 14,
+        "fausses": 0,
+        "sources_inexistantes": 0,
+        "nombres_non_sources": 0,
+        "taux_exactitude": 1.0,
+        "taux_hallucination": 0.0,
+        "erreurs": []
+      },
+      "historique": [
+        {
+          "affirmations_sourcees": 14,
+          "justes": 13,
+          "fausses": 1,
+          "sources_inexistantes": 0,
+          "nombres_non_sources": 0,
+          "taux_exactitude": 0.9286,
+          "taux_hallucination": 0.0714,
+          "erreurs": [
+            "0,87 [F171] : la vraie valeur est 0.3069 (detecteur ShortcutLens TEST final, regression logistique : detection baseline 1 (confiance softmax) f1)"
+          ]
+        },
+        {
+          "affirmations_sourcees": 14,
+          "justes": 14,
+          "fausses": 0,
+          "sources_inexistantes": 0,
+          "nombres_non_sources": 0,
+          "taux_exactitude": 1.0,
+          "taux_hallucination": 0.0,
+          "erreurs": []
+        }
+      ],
+      "faits": [
+        "F121",
+        "F128",
+        "F151",
+        "F158",
+        "F165",
+        "F169",
+        "F172",
+        "F175",
+        "F178",
+        "F181",
+        "F182",
+        "F183",
+        "F193",
+        "F208",
+        "F209",
+        "F237",
+        "F252",
+        "F253"
+      ],
+      "versions_generees": 3,
+      "problemes_sens_avant": 0,
+      "problemes_sens_apres": 0
+    },
+    {
+      "titre": "5. Artefacts naturels (cadre noir, règle)",
+      "texte": "Le repérage des artefacts naturels, combinant CLIP et des règles OpenCV ajustées sur une annotation de référence, montre des performances très variables : excellent pour le cadre avec un score F1 de 0,94 [F747], moyen pour la règle (F1 de 0,67 [F733]) et les poils (F1 de 0,64 [F754]). Concernant l'entraînement, le cadre noir est fortement lié à la classe AK (présent sur 60,7 % [F373] des images de cette classe) contre seulement 12,4 % [F378] pour la classe NV, affichant un V de Cramér de 0,33 [F381], tandis que la règle présente un V de Cramér de 0,14 [F391].\n\nLors du TEST final sur un ensemble de 324 images [F635], effacer l'artefact du cadre entraîne une variation de probabilité de 0,20 [F636], contre 0,14 [F637] en effaçant ailleurs. Pour la règle (testée sur 61 images [F648]), ces valeurs sont de 0,27 [F649] en effaçant l'artefact et de 0,06 [F650] pour le contrôle simple. Si ce contrôle naïf suggère d'abord une utilisation de la règle (« utilise » [F658]), il s'avère trompeur. \n\nPour trancher, le contrôle par masque transplanté (qui applique la même forme de masque effacée sur une image sans l'artefact) est le plus juste car il isole l'effet purement géométrique ou contextuel du masquage. Avec ce contrôle rigoureux, le verdict est sans appel : il n'y a pas de preuve d'utilisation de l'artefact, ni pour le cadre [F692] ni pour la règle [F724], confirmant que le contrôle naïf aurait produit une fausse alarme.",
+      "verification": {
+        "affirmations_sourcees": 13,
+        "justes": 13,
+        "fausses": 0,
+        "sources_inexistantes": 0,
+        "nombres_non_sources": 0,
+        "taux_exactitude": 1.0,
+        "taux_hallucination": 0.0,
+        "erreurs": []
+      },
+      "historique": [
+        {
+          "affirmations_sourcees": 11,
+          "justes": 11,
+          "fausses": 0,
+          "sources_inexistantes": 0,
+          "nombres_non_sources": 2,
+          "taux_exactitude": 1.0,
+          "taux_hallucination": 0.1538,
+          "erreurs": [
+            "60,7 : nombre sans source (a sourcer ou supprimer)",
+            "12,4 : nombre sans source (a sourcer ou supprimer)"
+          ]
+        },
+        {
+          "affirmations_sourcees": 13,
+          "justes": 13,
+          "fausses": 0,
+          "sources_inexistantes": 0,
+          "nombres_non_sources": 0,
+          "taux_exactitude": 1.0,
+          "taux_hallucination": 0.0,
+          "erreurs": []
+        }
+      ],
+      "faits": [
+        "F373",
+        "F378",
+        "F381",
+        "F391",
+        "F450",
+        "F482",
+        "F603",
+        "F635",
+        "F636",
+        "F637",
+        "F638",
+        "F639",
+        "F645",
+        "F648",
+        "F649",
+        "F650",
+        "F651",
+        "F652",
+        "F658",
+        "F686",
+        "F687",
+        "F692",
+        "F718",
+        "F719",
+        "F724",
+        "F733",
+        "F747",
+        "F754"
+      ],
+      "versions_generees": 3,
+      "problemes_sens_avant": 0,
+      "problemes_sens_apres": 0
+    },
+    {
+      "titre": "6. Limites et conclusion",
+      "texte": "Cet audit comporte plusieurs limites méthodologiques qu'il convient de souligner. Le raccourci de la première partie est synthétique et simple, et le détecteur a été validé sur ce raccourci connu, et non encore sur des raccourcis naturels. Concernant la performance, l'AUPRC modérée observée indique qu'il faudrait un seuil adapté à l'usage. Pour les artefacts naturels, le nombre d'images avec règle est faible, s'élevant à 61 images [F648], ce qui conduit à des intervalles larges (le nombre d'images avec cadre étant de 324 [F635]). De plus, certains marqueurs étaient trop rares pour être étudiés, comme les pastilles avec 2 exemples [F760] et l'encre avec 7 exemples [F734]. L'annotation de référence des artefacts naturels a été réalisée en grande partie avec l'aide d'un assistant IA, sans validation par un dermatologue, ce qui influence les seuils et les scores de repérage. Enfin, l'étude s'appuie sur un seul encodeur (DINOv2-small fige) et le test final a été mené uniquement avec la régression logistique, avec un nombre d'images test de 848 [F162]. Sur ce jeu de test final, le détecteur combiné ShortcutLens atteint une AUROC de 0,9047 [F181] et une AUPRC de 0,4793 [F182]. Le vérificateur de ce rapport contrôlant les nombres, une relecture par un second grand modèle de langage est nécessaire.\n\nEn conclusion, cet audit permet d'affirmer que le modèle biaisé triche et que ShortcutLens le détecte bien mieux que les baselines. En revanche, l'audit ne permet pas d'affirmer que le classifieur utilise effectivement le cadre ou la règle, aucune preuve de cet usage n'étant disponible.",
+      "verification": {
+        "affirmations_sourcees": 7,
+        "justes": 7,
+        "fausses": 0,
+        "sources_inexistantes": 0,
+        "nombres_non_sources": 0,
+        "taux_exactitude": 1.0,
+        "taux_hallucination": 0.0,
+        "erreurs": []
+      },
+      "historique": [
+        {
+          "affirmations_sourcees": 7,
+          "justes": 7,
+          "fausses": 0,
+          "sources_inexistantes": 0,
+          "nombres_non_sources": 0,
+          "taux_exactitude": 1.0,
+          "taux_hallucination": 0.0,
+          "erreurs": []
+        }
+      ],
+      "faits": [
+        "F162",
+        "F181",
+        "F182",
+        "F635",
+        "F648",
+        "F734",
+        "F760"
+      ],
+      "versions_generees": 3,
+      "problemes_sens_avant": 0,
+      "problemes_sens_apres": 0
+    }
+  ]
+}

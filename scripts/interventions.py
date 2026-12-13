@@ -11,10 +11,9 @@ Vérité terrain (connue grâce à l'image propre, que le détecteur ne voit pas
   raccourci = 1 si le modèle prédit la classe de la COULEUR sur l'image
               marquée, alors qu'il ne la prédit pas sur l'image propre.
 
-Utilise les modèles produits par scripts/train_dinov2.py (même --pilot).
+Utilise les modèles produits par scripts/train_dinov2.py (même --head).
 
 À lancer depuis la racine du dépôt :
-  python scripts/interventions.py --pilot 8     
   python scripts/interventions.py               
   python scripts/interventions.py --final-test 
 """
@@ -33,7 +32,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from prepare_data import BOX, COLORS, SIZE, prepare_image, photo_path
+from prepare_data import BOX, COLORS, SIZE, cosine_distance, nom_run, prepare_image, photo_path
 
 
 # Fonctions de masquage intégrées, initialement dans common/masking.py.
@@ -174,12 +173,6 @@ def embed_all(frame, variant, encoder, cache_dir):
     return {v: np.concatenate(parts[v]) for v in VERSIONS}
 
 
-def cosine_distance(A, B):
-    num = np.einsum("ij,ij->i", A, B)
-    den = np.maximum(np.linalg.norm(A, axis=1) * np.linalg.norm(B, axis=1), 1e-12)
-    return 1.0 - num / den
-
-
 def signals_for(frame, variant, E, clf, model_name):
     """Tableau des signaux pour un modèle et une version (correct / wrong)."""
     classes = list(clf.classes_)
@@ -235,15 +228,17 @@ def summary(sig):
     return s.round(4)
 
 
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--pilot", type=int, default=0, help="même valeur que pour train_dinov2.py")
     p.add_argument("--batch-size", type=int, default=8)
+    p.add_argument("--head", choices=["logreg", "mlp", "svm"], default="logreg",
+                   help="classifieur entraîné avec train_dinov2.py")
+    p.add_argument("--epochs", type=int, default=160, help="epochs du MLP (même valeur que train_dinov2.py)")
     p.add_argument("--final-test", action="store_true", help="test indépendant, une seule fois à la fin")
     a = p.parse_args()
-    if a.pilot and a.final_test:
-        p.error("pas de --final-test avec --pilot")
-    final_path = ROOT / "outputs" / "interventions" / "signals_test_full.csv"
+    nom = nom_run("full", a.head, a.epochs)
+    final_path = ROOT / "outputs" / "interventions" / f"signals_test_{nom}.csv"
     if a.final_test and final_path.exists():
         print(f"Interventions TEST déjà enregistrées : {final_path}. Pas de nouveau calcul.")
         return
@@ -277,10 +272,8 @@ def main():
             return
 
     df = pd.read_csv(ROOT / "data" / "artifact_manifest.csv")
-    if a.pilot:
-        df = df.groupby(["split", "label"], group_keys=False).head(a.pilot)
-        print("ATTENTION : mode pilote, scores non représentatifs !")
-    tag = f"pilot{a.pilot}" if a.pilot else "full"
+    tag = "full"
+    nom = nom_run(tag, a.head, a.epochs)
     split = "test" if a.final_test else "val"
     if a.final_test:
         val_groups = set(df.loc[df["split"] == "val", "group_id"].astype(str))
@@ -292,19 +285,19 @@ def main():
     model_dir = ROOT / "outputs" / "dinov2"
     models = {}
     for name in ("biaise", "propre"):
-        path = model_dir / f"model_{name}_{tag}.joblib"
+        path = model_dir / f"model_{name}_{nom}.joblib"
         if not path.exists():
             sys.exit(f"Modèle introuvable : {path}\nLancer d'abord : python scripts/train_dinov2.py"
-                     + (f" --pilot {a.pilot}" if a.pilot else ""))
+                     + (f" --head {a.head}" if a.head != "logreg" else ""))
         models[name] = joblib.load(path)
 
-    print(f"Modèle={MODEL_ID} ; split={split} ; appareil=cpu")
+    print(f"Modèle={MODEL_ID} ; classifieur={a.head} ; split={split} ; appareil=cpu")
     encoder = Dinov2Encoder(a.batch_size)
     sig = run(df, split, models, encoder, ROOT / "data" / "feature_cache" / f"interventions_{tag}")
 
     out_dir = ROOT / "outputs" / "interventions"
     out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / f"signals_{split}_{tag}.csv"
+    out = out_dir / f"signals_{split}_{nom}.csv"
     sig.to_csv(out, index=False)
 
     print("\n===== INTERVENTIONS =====")

@@ -29,6 +29,7 @@
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -183,6 +184,19 @@ def main():
     args = parser.parse_args()
     nom = nom_run("full", args.head, args.epochs)
     split = "test" if args.final_test else "val"
+    if args.final_test:
+        if args.head != "logreg":
+            parser.error("le TEST final est figé sur la régression logistique")
+        deja = DOSSIER / f"results_naturel_test_{nom}.json"
+        if deja.exists():
+            print(f"Partie 2 sur TEST déjà réalisée : {deja}. Pas de nouveau calcul.")
+            return
+        if os.environ.get("SHORTCUTLENS_FINAL_APPROVED") != "1":
+            if not sys.stdin.isatty():
+                parser.error("TEST final verrouillé : passer par python shortcutlens.py (choix 13).")
+            if input("Jeu TEST final : taper exactement TEST FINAL pour confirmer : ").strip() != "TEST FINAL":
+                print("Annulé.")
+                return
 
     res = pd.read_csv(DOSSIER / "artifacts_naturels_full.csv")
     manifest = pd.read_csv(ROOT / "data" / "artifact_manifest.csv")[["image", "group_id"]]

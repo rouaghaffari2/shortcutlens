@@ -24,6 +24,7 @@ Sorties (outputs/detection/) :
 
 À lancer depuis la racine du dépôt :
   python scripts/detector.py --pilot 8
+  python scripts/detector.py --head mlp     # même analyse pour le MLP (validation)
   python scripts/detector.py
   python scripts/detector.py --final-test
 """
@@ -44,6 +45,8 @@ from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+from prepare_data import nom_run  # noqa: E402  (même nommage des fichiers partout)
 
 # Schéma de résultats intégré (ex-common/results_schema.py).
 SCHEMA = {
@@ -230,6 +233,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pilot", type=int, default=0)
     ap.add_argument("--final-test", action="store_true")
+    ap.add_argument("--head", choices=["logreg", "mlp", "svm"], default="logreg",
+                    help="classifieur de train_dinov2.py (le TEST final est figé sur logreg)")
+    ap.add_argument("--epochs", type=int, default=160)
     a = ap.parse_args()
     final_report = ROOT / "outputs" / "detection" / "results_synthetique_test_full.json"
     if a.final_test and final_report.exists():
@@ -247,6 +253,10 @@ def main():
             print("Test final non exécuté.")
             return
     tag = f"pilot{a.pilot}" if a.pilot else "full"
+    # logreg -> "full" (noms inchangés) ; mlp -> "mlp_e160_full" ; svm -> "svm_full"
+    tag = nom_run(tag, a.head, a.epochs)
+    if a.final_test and a.head != "logreg":
+        ap.error("le TEST final est figé sur la régression logistique (--head logreg)")
     sig_dir = ROOT / "outputs" / "interventions"
 
     def load(split):

@@ -1,7 +1,11 @@
 """ShortcutLens : audit des raccourcis sur la VALIDATION, sans GPU ni recalcul DINOv2.
 
 Usage depuis la racine du depot :
-    python scripts/analyze_shortcuts.py
+    python scripts/analyze_shortcuts.py                     # regression logistique
+    python scripts/analyze_shortcuts.py --head mlp          # MLP (sorties dans outputs/analysis/mlp_e160_full/)
+    python scripts/analyze_shortcuts.py signal --head mlp   # score couleur (TV) pour le MLP
+    python scripts/analyze_shortcuts.py ic                  # intervalles de confiance du detecteur (validation)
+    python scripts/analyze_shortcuts.py ic --split test     # idem sur le test final (lecture seule)
 
 Entrees (produites par train_dinov2.py) :
     outputs/dinov2/predictions_propre_val_full.csv
@@ -29,11 +33,12 @@ import pandas as pd
 from PIL import Image, ImageDraw, ImageFont
 from sklearn.metrics import average_precision_score, roc_auc_score
 
-from prepare_data import resolve_cache_tag
+from prepare_data import nom_run, resolve_cache_tag
 
 ROOT = Path(__file__).resolve().parents[1]
 IN_DIR = ROOT / "outputs" / "dinov2"
 OUT_DIR = ROOT / "outputs" / "analysis"
+NOM = "full"   # nom du classifieur (full = logreg, mlp_e160_full = MLP...), fixé dans main()
 CLASSES = ["AK", "BCC", "BKL", "DF", "MEL", "NV", "SCC", "VASC"]
 SEED = 42
 BOOTSTRAPS = 1000
@@ -41,8 +46,8 @@ BOOTSTRAPS = 1000
 
 def load_predictions():
     files = {
-        "propre": IN_DIR / "predictions_propre_val_full.csv",
-        "biaise": IN_DIR / "predictions_biaise_val_full.csv",
+        "propre": IN_DIR / f"predictions_propre_val_{NOM}.csv",
+        "biaise": IN_DIR / f"predictions_biaise_val_{NOM}.csv",
     }
     frames = {}
     required = {
@@ -352,7 +357,6 @@ def main_overview():
 
 # --- Audit complémentaire TV : ex-audit_signal_shortcutlens.py ---
 MODEL_ID = "facebook/dinov2-small"
-CLASSES = ["AK", "BCC", "BKL", "DF", "MEL", "NV", "SCC", "VASC"]
 
 
 def expected_cache(root):
@@ -387,27 +391,13 @@ def read_embeddings(folder, expected_images):
     return np.concatenate(vectors)
 
 
-def audit_get_font(size, bold=False):
-    candidates = (
-        ["DejaVuSans-Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]
-        if bold else
-        ["DejaVuSans.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf"]
-    )
-    for name in candidates:
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            pass
-    return ImageFont.load_default()
-
-
 def save_histogram(values, file):
     """Histogramme partage en intervalles de TV = 0 a 1 ; aucune autre dependance."""
     w, h = 1040, 620
     canvas = Image.new("RGB", (w, h), "white")
     draw = ImageDraw.Draw(canvas)
-    draw.text((64, 34), "ShortcutLens : sensibilite aux changements de couleur", fill="#17253A", font=audit_get_font(27, True))
-    draw.text((64, 76), "Validation uniquement, variantes de couleur a meme position", fill="#596678", font=audit_get_font(18))
+    draw.text((64, 34), "ShortcutLens : sensibilite aux changements de couleur", fill="#17253A", font=get_font(27, True))
+    draw.text((64, 76), "Validation uniquement, variantes de couleur a meme position", fill="#596678", font=get_font(18))
     bins = np.linspace(0, 1, 21)
     hist = {name: np.histogram(arr, bins=bins)[0] for name, arr in values.items()}
     maximum = max(int(x.max()) for x in hist.values())
@@ -418,7 +408,7 @@ def save_histogram(values, file):
     for i in range(21):
         x = left + i / 20 * (right - left)
         if i % 4 == 0:
-            draw.text((x - 12, bottom + 12), f"{i / 20:.1f}", fill="#4C5B6E", font=audit_get_font(16))
+            draw.text((x - 12, bottom + 12), f"{i / 20:.1f}", fill="#4C5B6E", font=get_font(16))
     for idx, (name, counts) in enumerate(hist.items()):
         for i, count in enumerate(counts):
             bw = (right - left) / 20
@@ -429,8 +419,8 @@ def save_histogram(values, file):
     for i, name in enumerate(values):
         x = 225 + i * 360
         draw.rectangle((x, 110, x + 24, 132), fill=colors[name])
-        draw.text((x + 36, 109), f"Modele {name}", fill="#243043", font=audit_get_font(17))
-    draw.text((290, 574), "Distance TV entre predictions : 0 = identiques, 1 = tres differentes", fill="#556579", font=audit_get_font(16))
+        draw.text((x + 36, 109), f"Modele {name}", fill="#243043", font=get_font(17))
+    draw.text((290, 574), "Distance TV entre predictions : 0 = identiques, 1 = tres differentes", fill="#556579", font=get_font(16))
     canvas.save(file)
 
 
@@ -466,7 +456,7 @@ def main_signal():
     })
     scores = {}
     for name in ("propre", "biaise"):
-        model_path = root / "outputs" / "dinov2" / f"model_{name}_full.joblib"
+        model_path = root / "outputs" / "dinov2" / f"model_{name}_{NOM}.joblib"
         if not model_path.is_file():
             raise FileNotFoundError(f"Classifieur absent : {model_path}")
         # Charger uniquement les modeles joblib generes localement par vous.
@@ -495,7 +485,7 @@ def main_signal():
         }
         # Contrôle de traçabilité : les CSV et les modèles sauvegardés doivent
         # normalement décrire la même exécution. Ne jamais mélanger leurs scores.
-        csv_predictions = root / "outputs" / "dinov2" / f"predictions_{name}_val_full.csv"
+        csv_predictions = root / "outputs" / "dinov2" / f"predictions_{name}_val_{NOM}.csv"
         if csv_predictions.is_file():
             saved = pd.read_csv(csv_predictions)
             if saved["image"].duplicated().any() or set(saved["image"]) != set(image_ids):
@@ -525,7 +515,7 @@ def main_signal():
     }
     per_image["score_exces_biaise_moins_propre"] = scores["biaise"] - scores["propre"]
     per_image = per_image.sort_values("score_exces_biaise_moins_propre", ascending=False)
-    out = root / "outputs" / "analysis"
+    out = root / "outputs" / "analysis" if NOM == "full" else root / "outputs" / "analysis" / NOM
     out.mkdir(parents=True, exist_ok=True)
     (out / "audit_signal_validation.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
@@ -549,15 +539,95 @@ def main_signal():
 
 
 
+# --- Intervalles de confiance du détecteur (lecture seule des scores) ---
+def main_ic():
+    """IC 95 % (bootstrap par lésion) de l'AUROC / AUPRC de chaque méthode du détecteur,
+    et de l'écart d'AUROC entre ShortcutLens (detecteur_combine) et chaque autre méthode.
+    Lit outputs/detection/scores_<split>_<nom>.csv : ne modifie AUCUN fichier du détecteur
+    (les résultats figés du test final restent intacts)."""
+    parser = argparse.ArgumentParser(prog="analyze_shortcuts.py ic")
+    parser.add_argument("--split", choices=["val", "test"], default="val")
+    args = parser.parse_args()
+    scores_path = ROOT / "outputs" / "detection" / f"scores_{args.split}_{NOM}.csv"
+    if not scores_path.is_file():
+        raise SystemExit(f"Scores absents : {scores_path}\nLancer d'abord le détecteur (menu 4).")
+    sc = pd.read_csv(scores_path)
+    groups = sc["image"].map(pd.read_csv(ROOT / "data" / "artifact_manifest.csv")
+                             .set_index("image")["group_id"]).fillna(sc["image"]).astype(str).to_numpy()
+    methodes = {c[len("score_"):]: sc[c].to_numpy() for c in sc.columns if c.startswith("score_")}
+
+    # Référence « couleur » (score TV, connaît la vraie classe) : validation seulement
+    ref = OUT_DIR / "audit_signal_par_image.csv"
+    if args.split == "val" and ref.is_file():
+        tv = sc["image"].map(pd.read_csv(ref).set_index("image")["score_tv_biaise"])
+        if tv.notna().all():
+            methodes["reference_couleur"] = tv.to_numpy()
+
+    y = sc["raccourci"].to_numpy()
+    rng = np.random.default_rng(SEED)
+    uniques, inverse = np.unique(groups, return_inverse=True)
+    membres = [np.flatnonzero(inverse == g) for g in range(len(uniques))]
+    tirages = {m: {"auroc": [], "auprc": []} for m in methodes}
+    ecarts = {m: [] for m in methodes if m != "detecteur_combine"}
+    for _ in range(BOOTSTRAPS):
+        idx = np.concatenate([membres[g] for g in rng.integers(0, len(membres), len(membres))])
+        if len(np.unique(y[idx])) < 2:
+            continue
+        auc = {m: roc_auc_score(y[idx], s[idx]) for m, s in methodes.items()}
+        for m, s in methodes.items():
+            tirages[m]["auroc"].append(auc[m])
+            tirages[m]["auprc"].append(average_precision_score(y[idx], s[idx]))
+        if "detecteur_combine" in auc:
+            for m in ecarts:
+                ecarts[m].append(auc["detecteur_combine"] - auc[m])
+
+    def ic(v):
+        return [round(float(x), 4) for x in np.quantile(v, [0.025, 0.975])] if v else None
+
+    resultat = {
+        "split": args.split, "classifieur": NOM, "methode": f"bootstrap par lésion, {BOOTSTRAPS} tirages",
+        "n_predictions": int(len(y)), "n_raccourcis": int(y.sum()),
+        "auroc": {m: round(float(roc_auc_score(y, s)), 4) for m, s in methodes.items()},
+        "auroc_ic95": {m: ic(t["auroc"]) for m, t in tirages.items()},
+        "auprc_ic95": {m: ic(t["auprc"]) for m, t in tirages.items()},
+        "ecart_auroc_shortcutlens_moins_methode_ic95": {m: ic(v) for m, v in ecarts.items()},
+    }
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    out = OUT_DIR / f"intervalles_confiance_{args.split}.json"
+    out.write_text(json.dumps(resultat, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(f"\n===== INTERVALLES DE CONFIANCE ({args.split}, {NOM}) =====")
+    for m in methodes:
+        print(f"  {m:20s} AUROC {resultat['auroc'][m]}  IC95 {resultat['auroc_ic95'][m]}")
+    print("\nShortcutLens meilleur que chaque méthode ? (écart d'AUROC, IC 95 % ; > 0 = oui)")
+    for m, v in resultat["ecart_auroc_shortcutlens_moins_methode_ic95"].items():
+        print(f"  vs {m:20s} {v}  -> {'oui' if v and v[0] > 0 else 'non significatif'}")
+    if "reference_couleur" in methodes:
+        print("  (reference_couleur connaît la vraie classe : c'est une référence, pas un concurrent)")
+    print(f"\nRésultats : {out}")
+
+
 def main():
-    """Point d'entrée unifié : overview (défaut) ou signal."""
+    """Point d'entrée unifié : overview (défaut), signal ou ic. Option --head commune."""
+    global NOM, OUT_DIR
+    commun = argparse.ArgumentParser(add_help=False)
+    commun.add_argument("--head", choices=["logreg", "mlp", "svm"], default="logreg")
+    commun.add_argument("--epochs", type=int, default=160)
+    options, reste = commun.parse_known_args(sys.argv[1:])
+    sys.argv = [sys.argv[0], *reste]
+    NOM = nom_run("full", options.head, options.epochs)
+    if NOM != "full":
+        OUT_DIR = ROOT / "outputs" / "analysis" / NOM
     if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
-        print("Usage : python scripts/analyze_shortcuts.py [overview|signal [--root CHEMIN]]")
+        print("Usage : python scripts/analyze_shortcuts.py [overview|signal [--root CHEMIN]|ic [--split val|test]]")
         print("Sans argument : analyse des prédictions CSV. Avec signal : audit TV depuis les caches.")
         return
     if len(sys.argv) > 1 and sys.argv[1] == "signal":
         sys.argv.pop(1)
         main_signal()
+    elif len(sys.argv) > 1 and sys.argv[1] == "ic":
+        sys.argv.pop(1)
+        main_ic()
     elif len(sys.argv) == 1 or sys.argv[1] == "overview":
         if len(sys.argv) > 1:
             sys.argv.pop(1)
