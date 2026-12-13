@@ -255,7 +255,7 @@ SECTIONS = [
              "valide sur ce raccourci connu, pas encore sur des raccourcis naturels. AUPRC moderee : il faudrait "
              "un seuil adapte a l'usage. Peu d'images avec regle, donc intervalles larges. Les marqueurs (encre, "
              "pastilles) etaient trop rares pour etre etudies. L'annotation de reference des artefacts naturels a "
-             "ete faite en grande partie avec l'aide d'un assistant IA, sans validation par un dermatologue : les "
+             "ete faite sans validation par un dermatologue : les "
              "seuils et F1 de reperage en dependent. Un seul encodeur (DINOv2-small fige) ; test final seulement "
              "avec la regression logistique. Le verificateur de ce rapport controle les nombres, pas tout le "
              "sens (d'ou une relecture par un second LLM). Conclusion : ce que l'audit permet d'affirmer (le "
