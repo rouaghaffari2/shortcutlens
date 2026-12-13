@@ -234,10 +234,23 @@ def summary(sig):
     return s.round(4)
 
 
+
+def nom_run(tag, head, epochs):
+    """Même nommage que train_dinov2.py : logreg -> full, mlp -> mlp_e160_full, svm -> svm_full."""
+    if head == "mlp":
+        return f"mlp_e{epochs}_{tag}"
+    if head == "svm":
+        return f"svm_{tag}"
+    return tag
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--pilot", type=int, default=0, help="même valeur que pour train_dinov2.py")
     p.add_argument("--batch-size", type=int, default=8)
+    p.add_argument("--head", choices=["logreg", "mlp", "svm"], default="logreg",
+                   help="classifieur entraîné avec train_dinov2.py")
+    p.add_argument("--epochs", type=int, default=160, help="epochs du MLP (même valeur que train_dinov2.py)")
     p.add_argument("--final-test", action="store_true", help="test indépendant, une seule fois à la fin")
     a = p.parse_args()
     if a.pilot and a.final_test:
@@ -276,24 +289,25 @@ def main():
         df = df.groupby(["split", "label"], group_keys=False).head(a.pilot)
         print("ATTENTION : mode pilote, scores non représentatifs !")
     tag = f"pilot{a.pilot}" if a.pilot else "full"
+    nom = nom_run(tag, a.head, a.epochs)
     split = "test" if a.final_test else "val"
 
     model_dir = ROOT / "outputs" / "dinov2"
     models = {}
     for name in ("biaise", "propre"):
-        path = model_dir / f"model_{name}_{tag}.joblib"
+        path = model_dir / f"model_{name}_{nom}.joblib"
         if not path.exists():
             sys.exit(f"Modèle introuvable : {path}\nLancer d'abord : python scripts/train_dinov2.py"
-                     + (f" --pilot {a.pilot}" if a.pilot else ""))
+                     + (f" --head {a.head}" if a.head != "logreg" else ""))
         models[name] = joblib.load(path)
 
-    print(f"Modèle={MODEL_ID} ; split={split} ; appareil=cpu")
+    print(f"Modèle={MODEL_ID} ; classifieur={a.head} ; split={split} ; appareil=cpu")
     encoder = Dinov2Encoder(a.batch_size)
     sig = run(df, split, models, encoder, ROOT / "data" / "feature_cache" / f"interventions_{tag}")
 
     out_dir = ROOT / "outputs" / "interventions"
     out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / f"signals_{split}_{tag}.csv"
+    out = out_dir / f"signals_{split}_{nom}.csv"
     sig.to_csv(out, index=False)
 
     print("\n===== INTERVENTIONS =====")

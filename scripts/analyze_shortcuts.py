@@ -1,7 +1,9 @@
 """ShortcutLens : audit des raccourcis sur la VALIDATION, sans GPU ni recalcul DINOv2.
 
 Usage depuis la racine du depot :
-    python scripts/analyze_shortcuts.py
+    python scripts/analyze_shortcuts.py                     # regression logistique
+    python scripts/analyze_shortcuts.py --head mlp          # MLP (sorties dans outputs/analysis/mlp_e160_full/)
+    python scripts/analyze_shortcuts.py signal --head mlp   # score couleur (TV) pour le MLP
 
 Entrees (produites par train_dinov2.py) :
     outputs/dinov2/predictions_propre_val_full.csv
@@ -34,6 +36,7 @@ from prepare_data import resolve_cache_tag
 ROOT = Path(__file__).resolve().parents[1]
 IN_DIR = ROOT / "outputs" / "dinov2"
 OUT_DIR = ROOT / "outputs" / "analysis"
+NOM = "full"   # nom du classifieur (full = logreg, mlp_e160_full = MLP...), fixé dans main()
 CLASSES = ["AK", "BCC", "BKL", "DF", "MEL", "NV", "SCC", "VASC"]
 SEED = 42
 BOOTSTRAPS = 1000
@@ -41,8 +44,8 @@ BOOTSTRAPS = 1000
 
 def load_predictions():
     files = {
-        "propre": IN_DIR / "predictions_propre_val_full.csv",
-        "biaise": IN_DIR / "predictions_biaise_val_full.csv",
+        "propre": IN_DIR / f"predictions_propre_val_{NOM}.csv",
+        "biaise": IN_DIR / f"predictions_biaise_val_{NOM}.csv",
     }
     frames = {}
     required = {
@@ -466,7 +469,7 @@ def main_signal():
     })
     scores = {}
     for name in ("propre", "biaise"):
-        model_path = root / "outputs" / "dinov2" / f"model_{name}_full.joblib"
+        model_path = root / "outputs" / "dinov2" / f"model_{name}_{NOM}.joblib"
         if not model_path.is_file():
             raise FileNotFoundError(f"Classifieur absent : {model_path}")
         # Charger uniquement les modeles joblib generes localement par vous.
@@ -495,7 +498,7 @@ def main_signal():
         }
         # Contrôle de traçabilité : les CSV et les modèles sauvegardés doivent
         # normalement décrire la même exécution. Ne jamais mélanger leurs scores.
-        csv_predictions = root / "outputs" / "dinov2" / f"predictions_{name}_val_full.csv"
+        csv_predictions = root / "outputs" / "dinov2" / f"predictions_{name}_val_{NOM}.csv"
         if csv_predictions.is_file():
             saved = pd.read_csv(csv_predictions)
             if saved["image"].duplicated().any() or set(saved["image"]) != set(image_ids):
@@ -525,7 +528,7 @@ def main_signal():
     }
     per_image["score_exces_biaise_moins_propre"] = scores["biaise"] - scores["propre"]
     per_image = per_image.sort_values("score_exces_biaise_moins_propre", ascending=False)
-    out = root / "outputs" / "analysis"
+    out = root / "outputs" / "analysis" if NOM == "full" else root / "outputs" / "analysis" / NOM
     out.mkdir(parents=True, exist_ok=True)
     (out / "audit_signal_validation.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
@@ -550,7 +553,16 @@ def main_signal():
 
 
 def main():
-    """Point d'entrée unifié : overview (défaut) ou signal."""
+    """Point d'entrée unifié : overview (défaut) ou signal. Option --head commune."""
+    global NOM, OUT_DIR
+    commun = argparse.ArgumentParser(add_help=False)
+    commun.add_argument("--head", choices=["logreg", "mlp", "svm"], default="logreg")
+    commun.add_argument("--epochs", type=int, default=160)
+    options, reste = commun.parse_known_args(sys.argv[1:])
+    sys.argv = [sys.argv[0], *reste]
+    NOM = {"mlp": f"mlp_e{options.epochs}_full", "svm": "svm_full"}.get(options.head, "full")
+    if NOM != "full":
+        OUT_DIR = ROOT / "outputs" / "analysis" / NOM
     if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
         print("Usage : python scripts/analyze_shortcuts.py [overview|signal [--root CHEMIN]]")
         print("Sans argument : analyse des prédictions CSV. Avec signal : audit TV depuis les caches.")
