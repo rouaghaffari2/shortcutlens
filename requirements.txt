@@ -6,3 +6,5 @@ torch==2.2.2
 transformers==4.45.2
 safetensors==0.8.0
 joblib==1.4.2
+opencv-python-headless==4.10.0.84
+matplotlib==3.9.3

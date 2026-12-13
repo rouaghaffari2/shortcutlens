@@ -1,7 +1,7 @@
 {
   "meta": {
     "piste": "synthetique",
-    "date": "2026-12-12",
+    "date": "2026-12-13",
     "seed": 42,
     "n_images": {
       "train": 4294,
@@ -26,31 +26,31 @@
     "baseline_softmax": {
       "auroc": 0.7089,
       "auprc": 0.2057,
-      "f1": 0.3024,
+      "f1": 0.3053,
       "seuil": NaN
     },
     "signal_prediction": {
       "auroc": 0.8611,
       "auprc": 0.4172,
-      "f1": 0.5135,
+      "f1": 0.511,
       "seuil": NaN
     },
     "signal_latent": {
       "auroc": 0.5352,
       "auprc": 0.1396,
-      "f1": 0.2072,
+      "f1": 0.211,
       "seuil": NaN
     },
     "controle_aleatoire": {
       "auroc": 0.5028,
       "auprc": 0.134,
-      "f1": 0.2059,
+      "f1": 0.2235,
       "seuil": NaN
     },
     "detecteur_combine": {
-      "auroc": 0.8918,
-      "auprc": 0.4752,
-      "f1": 0.4966,
+      "auroc": 0.8928,
+      "auprc": 0.4595,
+      "f1": 0.5093,
       "seuil": NaN
     }
   },

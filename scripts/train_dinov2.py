@@ -9,7 +9,6 @@ Les matrices et les figures sont enregistrées et ouvertes automatiquement.
 Ce programme ne consulte jamais le jeu de test ; l'évaluation finale sera séparée.
 """
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -29,8 +28,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from transformers import AutoImageProcessor, AutoModel
 
-from create_artifacts import COLORS, prepare_image
-from paths import photo_path
+from prepare_data import COLORS, prepare_image, photo_path, resolve_cache_tag
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_ID = "facebook/dinov2-small"
@@ -430,16 +428,12 @@ def main():
     if set(train["label"]) != set(CLASSES):
         raise RuntimeError("Le train doit contenir les 8 classes")
 
-    # La meme empreinte pour les differentes tetes : les embeddings sont identiques.
-    injection_code = (ROOT / "scripts" / "create_artifacts.py").read_bytes()
-    fingerprint = hashlib.sha256(
-        injection_code + (ROOT / "data" / "artifact_manifest.csv").read_bytes()
-        + MODEL_ID.encode() + b"nocrop_224_v1"
-    ).hexdigest()[:10]
+    # Le cache des embeddings reste identique entre classifieurs.
+    # Les anciens caches sont reconnus et conservés lors de la réorganisation.
     tag = "full"
     run_tag = (f"mlp_e{args.epochs}_{tag}" if args.head == "mlp" else
                tag if args.head == "logreg" else f"{args.head}_{tag}")
-    cache_tag = f"{tag}_{fingerprint}"
+    cache_tag = resolve_cache_tag(df, ROOT, MODEL_ID)
 
     complete_cache = cache_is_complete(df, cache_tag)
     if args.cached_only or complete_cache:

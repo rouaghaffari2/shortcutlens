@@ -18,13 +18,18 @@ Sorties :
 On n'utilise PAS le jeu de test pour regler le protocole.
 """
 
+import argparse
 import json
+import sys
 from pathlib import Path
+import joblib
 
 import numpy as np
 import pandas as pd
 from PIL import Image, ImageDraw, ImageFont
 from sklearn.metrics import average_precision_score, roc_auc_score
+
+from prepare_data import resolve_cache_tag
 
 ROOT = Path(__file__).resolve().parents[1]
 IN_DIR = ROOT / "outputs" / "dinov2"
@@ -237,7 +242,7 @@ def plot_flips(metrics, file):
     pic.save(file)
 
 
-def main():
+def main_overview():
     frames, groups = load_predictions()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     metrics = {name: metrics_for(df) for name, df in frames.items()}
@@ -343,6 +348,222 @@ def main():
     print("IC95 bootstrap", result["comparaison"]["IC95_bootstrap_lesions"])
     print(f"AUC proxy de sensibilite : {proxy_auc['roc_auc']:.4f} (PAS detecteur de raccourcis valide image par image)")
     print("Sorties :", OUT_DIR)
+
+
+# --- Audit complémentaire TV : ex-audit_signal_shortcutlens.py ---
+MODEL_ID = "facebook/dinov2-small"
+CLASSES = ["AK", "BCC", "BKL", "DF", "MEL", "NV", "SCC", "VASC"]
+
+
+def expected_cache(root):
+    # Compatible avec les caches full_* générés par l'ancien create_artifacts.py.
+    manifest = pd.read_csv(root / "data" / "artifact_manifest.csv")
+    tag = resolve_cache_tag(manifest, root, MODEL_ID)
+    return root / "data" / "feature_cache" / tag
+
+
+
+def read_embeddings(folder, expected_images):
+    files = sorted(folder.glob("part_*.npz"))
+    if not files:
+        raise FileNotFoundError(
+            f"Cache absent : {folder}\n"
+            "Executer d'abord : python scripts/train_dinov2.py --batch-size 4"
+        )
+    ids, vectors = [], []
+    for path in files:
+        with np.load(path, allow_pickle=False) as part:
+            part_ids = part["image_ids"].astype(str)
+            X = part["embeddings"].astype(np.float32)
+        if len(part_ids) != len(X) or X.ndim != 2 or not np.isfinite(X).all():
+            raise ValueError(f"Cache corrompu : {path}")
+        ids.extend(part_ids.tolist())
+        vectors.append(X)
+    if ids != expected_images:
+        raise ValueError(
+            f"Ordre/identifiants differents dans {folder}. "
+            "Ne pas melanger caches et manifestes : regenerer le cache concerne."
+        )
+    return np.concatenate(vectors)
+
+
+def audit_get_font(size, bold=False):
+    candidates = (
+        ["DejaVuSans-Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]
+        if bold else
+        ["DejaVuSans.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf"]
+    )
+    for name in candidates:
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+
+def save_histogram(values, file):
+    """Histogramme partage en intervalles de TV = 0 a 1 ; aucune autre dependance."""
+    w, h = 1040, 620
+    canvas = Image.new("RGB", (w, h), "white")
+    draw = ImageDraw.Draw(canvas)
+    draw.text((64, 34), "ShortcutLens : sensibilite aux changements de couleur", fill="#17253A", font=audit_get_font(27, True))
+    draw.text((64, 76), "Validation uniquement, variantes de couleur a meme position", fill="#596678", font=audit_get_font(18))
+    bins = np.linspace(0, 1, 21)
+    hist = {name: np.histogram(arr, bins=bins)[0] for name, arr in values.items()}
+    maximum = max(int(x.max()) for x in hist.values())
+    left, top, right, bottom = 85, 145, 981, 530
+    draw.line((left, bottom, right, bottom), fill="#65748A", width=2)
+    draw.line((left, top, left, bottom), fill="#65748A", width=2)
+    colors = {"propre": "#386D9C", "biaise": "#D97B43"}
+    for i in range(21):
+        x = left + i / 20 * (right - left)
+        if i % 4 == 0:
+            draw.text((x - 12, bottom + 12), f"{i / 20:.1f}", fill="#4C5B6E", font=audit_get_font(16))
+    for idx, (name, counts) in enumerate(hist.items()):
+        for i, count in enumerate(counts):
+            bw = (right - left) / 20
+            x0 = left + i * bw + 4 + idx * (bw - 8) / 2
+            x1 = x0 + (bw - 10) / 2
+            y = bottom - (float(count) / max(maximum, 1)) * (bottom - top)
+            draw.rectangle((x0, y, x1, bottom), fill=colors[name])
+    for i, name in enumerate(values):
+        x = 225 + i * 360
+        draw.rectangle((x, 110, x + 24, 132), fill=colors[name])
+        draw.text((x + 36, 109), f"Modele {name}", fill="#243043", font=audit_get_font(17))
+    draw.text((290, 574), "Distance TV entre predictions : 0 = identiques, 1 = tres differentes", fill="#556579", font=audit_get_font(16))
+    canvas.save(file)
+
+
+def main_signal():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1],
+                        help="Racine du depot (option reservee aux tests)")
+    args = parser.parse_args()
+    root = args.root.resolve()
+    df = pd.read_csv(root / "data" / "artifact_manifest.csv")
+    val = df.loc[df["split"] == "val"].reset_index(drop=True)
+    image_ids = val["image"].astype(str).tolist()
+    if len(val) == 0 or val["image"].duplicated().any():
+        raise ValueError("Manifest invalide : validation vide ou images dupliquees")
+    cache = expected_cache(root)
+    X_correct = read_embeddings(cache / "val" / "correct", image_ids)
+    X_wrong = read_embeddings(cache / "val" / "wrong", image_ids)
+    if X_correct.shape != X_wrong.shape:
+        raise ValueError("Embeddings correct/wrong incompatibles")
+
+    report = {
+        "protocole": "validation uniquement ; meme lesion, carre identique et meme position, seule la couleur change",
+        "limite": "versions correcte/incorrecte construites avec la vraie classe ; audit supervise hors ligne, pas detecteur autonome valide",
+        "nombre_images": int(len(val)),
+        "nombre_groupes": int(val["group_id"].nunique()),
+        "score": "TV(P_bonne_couleur, P_mauvaise_couleur) = 0.5 * somme |P1-P2|",
+        "modele": {},
+    }
+    per_image = pd.DataFrame({
+        "image": val["image"],
+        "label_reel": val["label"],
+        "group_id": val["group_id"],
+    })
+    scores = {}
+    for name in ("propre", "biaise"):
+        model_path = root / "outputs" / "dinov2" / f"model_{name}_full.joblib"
+        if not model_path.is_file():
+            raise FileNotFoundError(f"Classifieur absent : {model_path}")
+        # Charger uniquement les modeles joblib generes localement par vous.
+        clf = joblib.load(model_path)
+        if set(clf.classes_) != set(CLASSES):
+            raise ValueError(f"Classes inattendues pour le modele {name}")
+        p_correct = clf.predict_proba(X_correct)
+        p_wrong = clf.predict_proba(X_wrong)
+        tv = 0.5 * np.abs(p_correct - p_wrong).sum(axis=1)
+        if np.any((tv < -1e-6) | (tv > 1 + 1e-6)):
+            raise ValueError("Distance TV hors de [0,1]")
+        pred_c = clf.classes_[p_correct.argmax(axis=1)]
+        pred_w = clf.classes_[p_wrong.argmax(axis=1)]
+        wrong_label = val["label"].map(
+            {c: CLASSES[(i + 1) % len(CLASSES)] for i, c in enumerate(CLASSES)}
+        ).to_numpy()
+        report["modele"][name] = {
+            "tv_moyenne": round(float(tv.mean()), 4),
+            "tv_mediane": round(float(np.median(tv)), 4),
+            "tv_p90": round(float(np.quantile(tv, 0.90)), 4),
+            "flips_bonne_vs_mauvaise": int(np.count_nonzero(pred_c != pred_w)),
+            "taux_flips": round(float(np.mean(pred_c != pred_w)), 4),
+            "redirections_vers_classe_du_mauvais_carre": int(
+                np.count_nonzero((pred_c != wrong_label) & (pred_w == wrong_label))
+            ),
+        }
+        # Contrôle de traçabilité : les CSV et les modèles sauvegardés doivent
+        # normalement décrire la même exécution. Ne jamais mélanger leurs scores.
+        csv_predictions = root / "outputs" / "dinov2" / f"predictions_{name}_val_full.csv"
+        if csv_predictions.is_file():
+            saved = pd.read_csv(csv_predictions)
+            if saved["image"].duplicated().any() or set(saved["image"]) != set(image_ids):
+                raise ValueError(f"CSV non aligné avec la validation : {csv_predictions}")
+            saved = saved.set_index("image").loc[image_ids]
+            differences = {
+                "couleur_correcte": int(np.count_nonzero(
+                    saved["prediction_couleur_correcte"].to_numpy() != pred_c
+                )),
+                "couleur_incorrecte": int(np.count_nonzero(
+                    saved["prediction_couleur_incorrecte"].to_numpy() != pred_w
+                )),
+            }
+            report["modele"][name]["discordances_avec_csv_predictions"] = differences
+        per_image[f"score_tv_{name}"] = tv
+        per_image[f"flip_{name}"] = pred_c != pred_w
+        scores[name] = tv
+
+    seuil = float(np.quantile(scores["propre"], 0.95))
+    report["seuil_exploratoire"] = {
+        "calibration": "95e percentile du score TV du modele propre sur la validation",
+        "valeur": round(seuil, 6),
+        "remarque": "ce seuil est calibre et evalue sur la meme validation : a verifier sur test independant",
+        "taux_de_signalements_validation": {
+            name: round(float(np.mean(s > seuil)), 4) for name, s in scores.items()
+        },
+    }
+    per_image["score_exces_biaise_moins_propre"] = scores["biaise"] - scores["propre"]
+    per_image = per_image.sort_values("score_exces_biaise_moins_propre", ascending=False)
+    out = root / "outputs" / "analysis"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "audit_signal_validation.json").write_text(
+        json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    per_image.to_csv(out / "audit_signal_par_image.csv", index=False)
+    save_histogram(scores, out / "audit_signal_histogramme.png")
+    print("\n=== SHORTCUTLENS : SCORE D'AUDIT (VALIDATION) ===")
+    print(f"Images={len(val)} ; groupes={val['group_id'].nunique()}")
+    for name, entry in report["modele"].items():
+        print(f"{name} : TV moyenne={entry['tv_moyenne']:.4f}, flips={entry['flips_bonne_vs_mauvaise']}, "
+              f"redirections vers fausse couleur={entry['redirections_vers_classe_du_mauvais_carre']}")
+    for name, entry in report["modele"].items():
+        differences = entry.get("discordances_avec_csv_predictions", {})
+        if any(differences.values()):
+            print(f"ATTENTION {name} : prédictions CSV et modèles .joblib divergents "
+                  f"({differences}). Ne pas mélanger ces deux sources dans le rapport.")
+    print(f"Seuil exploratoire={seuil:.4f} ; part signalee="
+          f"{report['seuil_exploratoire']['taux_de_signalements_validation']}")
+    print(f"Fichiers crees dans : {out}")
+    print("IMPORTANT : ce score mesure une sensibilite experimentale aux couleurs, pas une etiologie clinique.")
+
+
+
+def main():
+    """Point d'entrée unifié : overview (défaut) ou signal."""
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print("Usage : python scripts/analyze_shortcuts.py [overview|signal [--root CHEMIN]]")
+        print("Sans argument : analyse des prédictions CSV. Avec signal : audit TV depuis les caches.")
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "signal":
+        sys.argv.pop(1)
+        main_signal()
+    elif len(sys.argv) == 1 or sys.argv[1] == "overview":
+        if len(sys.argv) > 1:
+            sys.argv.pop(1)
+        main_overview()
+    else:
+        sys.exit("Usage : python scripts/analyze_shortcuts.py [overview|signal [--root CHEMIN]]")
 
 
 if __name__ == "__main__":

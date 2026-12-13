@@ -12,13 +12,13 @@ Méthodes comparées (score élevé = raccourci suspecté) :
 
 Protocole :
   - mode validation (par défaut) : validation croisée en 5 plis sur le split val,
-    groupés par image (les deux versions d'une image restent dans le même pli).
+    groupés par lésion (les photos d'une même lésion restent dans le même pli).
     Le seuil du F1 est choisi sur les plis d'entraînement, jamais sur le pli évalué.
   - mode --final-test : détecteur et seuils appris sur TOUT le val, évalués une
     seule fois sur le test (lancer d'abord interventions.py --final-test).
 
 Sorties (outputs/detection/) :
-  results_synthetique_<split>_<tag>.json   format commun (common/results_schema.py)
+  results_synthetique_<split>_<tag>.json   format commun vérifié dans ce script
   scores_<split>_<tag>.csv                 score de chaque méthode, ligne par ligne
   courbes_<split>_<tag>.png                courbes ROC et précision-rappel
 
@@ -44,7 +44,62 @@ from sklearn.preprocessing import StandardScaler
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from common.results_schema import METHODES, validate  # noqa: E402
+# Schéma de résultats intégré (ex-common/results_schema.py).
+SCHEMA = {
+    "meta": {
+        "piste": str,            
+        "date": str,
+        "seed": int,
+        "n_images": {"train": int, "val": int, "test": int},
+        "artefacts": list,      
+    },
+    "classification": {          
+        "accuracy": float,
+        "accuracy_avec_raccourci": float,
+        "accuracy_sans_raccourci": float,
+    },
+    "detection": {               
+        "*": {"auroc": float, "auprc": float, "f1": float, "seuil": float},
+    },
+    "interventions": {          
+        "delta_prob_artefact": float,
+        "delta_prob_aleatoire": float,
+        "delta_cos_artefact": float,
+        "delta_cos_aleatoire": float,
+    },
+}
+
+METHODES = ["baseline_softmax", "signal_prediction", "signal_latent",
+            "controle_aleatoire", "detecteur_combine"]
+
+
+def _check(obj, schema, path=""):
+    errs = []
+    if isinstance(schema, dict):
+        if not isinstance(obj, dict):
+            return [f"{path or 'racine'} : dict attendu"]
+        if "*" in schema:
+            for k, v in obj.items():
+                errs += _check(v, schema["*"], f"{path}.{k}")
+            return errs
+        for k, sub in schema.items():
+            if k not in obj:
+                errs.append(f"{path}.{k} manquant")
+            else:
+                errs += _check(obj[k], sub, f"{path}.{k}")
+        return errs
+    ok = (obj is None or isinstance(obj, (int, float))) if schema is float else isinstance(obj, schema)
+    return [] if ok else [f"{path} : {schema.__name__} attendu, reçu {type(obj).__name__}"]
+
+
+def validate(results: dict) -> list[str]:
+    errs = _check(results, SCHEMA)
+    for m in METHODES:
+        if m not in results.get("detection", {}):
+            errs.append(f".detection.{m} manquant")
+    return errs
+
+
 
 SEED = 42
 MODEL = "biaise"   # le modèle audité ; « propre » sert de témoin
@@ -97,18 +152,21 @@ def best_threshold(y, s):
 
 def evaluate(y, s, thr):
     if len(np.unique(y)) < 2:   # pas de positifs ou pas de négatifs : métrique indéfinie
-        auroc = auprc = float("nan")
+        auroc = auprc = None
     else:
         auroc, auprc = float(roc_auc_score(y, s)), float(average_precision_score(y, s))
-    return {"auroc": round(auroc, 4), "auprc": round(auprc, 4),
+    return {"auroc": round(auroc, 4) if auroc is not None else None, "auprc": round(auprc, 4) if auprc is not None else None,
             "f1": round(float(f1_score(y, s >= thr, zero_division=0)), 4), "seuil": round(thr, 6)}
 
 
 def cross_validated(val):
     """Scores hors-pli sur le val ; seuil appris sur les plis d'entraînement."""
-    y, groups = val["raccourci"].to_numpy(), val["image"].to_numpy()
+    y, groups = val["raccourci"].to_numpy(), val["group_id"].astype(str).to_numpy()
     n_pos = int(y.sum())
-    k = max(2, min(5, n_pos, len(y) - n_pos))
+    k = min(5, n_pos, len(y) - n_pos, len(np.unique(groups)))
+    if k < 2:
+        raise ValueError("Pas assez de lésions/étiquettes pour une validation croisée. "
+                         "Augmenter la taille du jeu de validation.")
     folds = StratifiedGroupKFold(n_splits=k, shuffle=True, random_state=SEED).split(val, y, groups)
     scores = {m: np.zeros(len(val)) for m in METHODS}
     preds = {m: np.zeros(len(val), bool) for m in METHODS}
@@ -124,7 +182,7 @@ def cross_validated(val):
         s = scores[m]
         r = evaluate(y, s, np.inf)
         r["f1"] = round(float(f1_score(y, preds[m], zero_division=0)), 4)
-        r["seuil"] = float("nan")   # un seuil par pli : voir le mode --final-test
+        r["seuil"] = None   # un seuil par pli : voir le mode --final-test
         out[m] = r
     return out, scores
 
@@ -172,6 +230,17 @@ def main():
     ap.add_argument("--pilot", type=int, default=0)
     ap.add_argument("--final-test", action="store_true")
     a = ap.parse_args()
+    if a.final_test:
+        if not sys.stdin.isatty():
+            ap.error("Évaluation finale verrouillée : confirmation humaine requise.")
+        try:
+            confirmation = input("Jeu TEST final : taper exactement TEST FINAL pour confirmer : ").strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\nAnnulé.")
+            return
+        if confirmation != "TEST FINAL":
+            print("Test final non exécuté.")
+            return
     tag = f"pilot{a.pilot}" if a.pilot else "full"
     sig_dir = ROOT / "outputs" / "interventions"
 
@@ -180,7 +249,14 @@ def main():
         if not path.exists():
             sys.exit(f"Introuvable : {path}\nLancer d'abord : python scripts/interventions.py"
                      + (f" --pilot {a.pilot}" if a.pilot else "") + (" --final-test" if split == "test" else ""))
-        return add_features(pd.read_csv(path))
+        sig = pd.read_csv(path)
+        # Plusieurs images peuvent représenter la même lésion : éviter la fuite de groupe.
+        if "group_id" not in sig.columns:
+            manifest_groups = pd.read_csv(ROOT / "data" / "artifact_manifest.csv")[["image", "group_id"]]
+            sig = sig.merge(manifest_groups, on="image", how="left", validate="many_to_one")
+        if sig["group_id"].isna().any():
+            raise ValueError("Identifiants group_id introuvables dans le manifeste.")
+        return add_features(sig)
 
     val_all = load("val")
     val = val_all[val_all["modele"] == MODEL].reset_index(drop=True)
@@ -199,7 +275,7 @@ def main():
     y = evald["raccourci"]
     classification = {
         "accuracy": round(float(evald["correct"].mean()), 4),
-        "accuracy_avec_raccourci": round(float(evald.loc[y == 1, "correct"].mean()), 4) if y.any() else float("nan"),
+        "accuracy_avec_raccourci": round(float(evald.loc[y == 1, "correct"].mean()), 4) if y.any() else None,
         "accuracy_sans_raccourci": round(float(evald.loc[y == 0, "correct"].mean()), 4),
     }
     inter = {k: round(float(evald[c].mean()), 4) for k, c in [
@@ -229,7 +305,7 @@ def main():
     out_dir = ROOT / "outputs" / "detection"
     out_dir.mkdir(parents=True, exist_ok=True)
     jpath = out_dir / f"results_synthetique_{split}_{tag}.json"
-    jpath.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    jpath.write_text(json.dumps(results, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     sc = evald[["image", "variante", "label", "prediction", "raccourci"]].copy()
     for m, s in scores.items():
         sc[f"score_{m}"] = s

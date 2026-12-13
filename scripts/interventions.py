@@ -3,7 +3,7 @@
 Pour chaque image du split (val par défaut) et chaque version marquée
 
   1. image marquée                    -> prédiction, confiance, embedding
-  2. carré EFFACÉ (common/masking)    -> Δprob_art, Δcos_art
+  2. carré EFFACÉ (mask)    -> Δprob_art, Δcos_art
   3. zone ALÉATOIRE de même taille    -> Δprob_rand, Δcos_rand   (contrôle)
      effacée hors du carré et hors du centre (où se trouve la lésion)
 
@@ -22,6 +22,8 @@ import argparse
 import sys
 from pathlib import Path
 
+import cv2
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -30,9 +32,61 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from common.masking import mask, random_mask_like 
-from create_artifacts import BOX, COLORS, SIZE, prepare_image  
-from paths import photo_path  
+from prepare_data import BOX, COLORS, SIZE, prepare_image, photo_path
+
+
+# Fonctions de masquage intégrées, initialement dans common/masking.py.
+def mask(image: np.ndarray, masque: np.ndarray, mode: str = "inpaint") -> np.ndarray:
+    """Retourne une copie de l'image où la zone `masque` est effacée.
+
+    mode = "inpaint" : remplissage par inpainting (Telea), le plus naturel
+    mode = "mean"    : remplissage par la couleur moyenne hors masque
+    """
+    assert image.dtype == np.uint8 and image.ndim == 3
+    m = masque.astype(bool)
+    if not m.any():
+        return image.copy()
+    if mode == "inpaint":
+        return cv2.inpaint(image, m.astype(np.uint8) * 255, 5, cv2.INPAINT_TELEA)
+    if mode == "mean":
+        out = image.copy()
+        out[m] = image[~m].mean(axis=0).astype(np.uint8)
+        return out
+    raise ValueError(f"mode inconnu : {mode}")
+
+
+def random_mask_like(masque: np.ndarray, lesion: np.ndarray | None = None,
+                     rng: np.random.Generator | None = None,
+                     max_tries: int = 200, max_overlap: float = 0.05) -> np.ndarray:
+    """Masque aléatoire de même forme  que `masque`.
+
+    La forme est déplacée à une position tirée au hasard, en évitant
+    l'artefact lui-même et la lésion (si `lesion` est fourni). On accepte
+    au plus `max_overlap` de recouvrement ; sinon on garde le meilleur essai.
+    """
+    rng = rng or np.random.default_rng(42)
+    m = masque.astype(bool)
+    H, W = m.shape
+    ys, xs = np.nonzero(m)
+    if len(ys) == 0:
+        return np.zeros_like(m)
+    y0, x0 = ys.min(), xs.min()
+    h, w = ys.max() - y0 + 1, xs.max() - x0 + 1
+    shape = m[y0:y0 + h, x0:x0 + w]
+    interdit = m | (lesion.astype(bool) if lesion is not None else False)
+
+    best, best_ov = None, np.inf
+    for _ in range(max_tries):
+        ny, nx = rng.integers(0, H - h + 1), rng.integers(0, W - w + 1)
+        cand = np.zeros_like(m)
+        cand[ny:ny + h, nx:nx + w] = shape
+        ov = (cand & interdit).sum() / shape.sum()
+        if ov < best_ov:
+            best, best_ov = cand, ov
+        if ov <= max_overlap:
+            break
+    return best
+
 
 MODEL_ID = "facebook/dinov2-small"
 CLASSES = list(COLORS)
@@ -137,6 +191,7 @@ def signals_for(frame, variant, E, clf, model_name):
 
     return pd.DataFrame({
         "image": frame["image"].to_numpy(),
+        "group_id": frame["group_id"].astype(str).to_numpy(),
         "label": frame["label"].to_numpy(),
         "modele": model_name,
         "variante": variant,
@@ -187,6 +242,34 @@ def main():
     a = p.parse_args()
     if a.pilot and a.final_test:
         p.error("pas de --final-test avec --pilot")
+
+    # Une commande directe sans paramètres ne doit pas recalculer silencieusement DINOv2.
+    if len(sys.argv) == 1:
+        target = ROOT / "outputs" / "interventions" / "signals_val_full.csv"
+        if target.is_file():
+            print(f"Interventions de validation déjà disponibles : {target}")
+        if not sys.stdin.isatty():
+            print("Exécution non interactive annulée : passe par python shortcutlens.py.")
+            return
+        try:
+            answer = input("Recalculer les interventions sur la validation (calcul potentiellement long) ? [o/N] : ").strip().lower()
+        except (KeyboardInterrupt, EOFError):
+            print("\nAnnulé.")
+            return
+        if answer not in ("o", "oui", "y", "yes"):
+            print("Aucun calcul lancé.")
+            return
+    if a.final_test:
+        if not sys.stdin.isatty():
+            p.error("Évaluation finale verrouillée : confirmation humaine requise.")
+        try:
+            confirmation = input("Jeu TEST final : taper exactement TEST FINAL pour confirmer : ").strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\nAnnulé.")
+            return
+        if confirmation != "TEST FINAL":
+            print("Test final non exécuté.")
+            return
 
     df = pd.read_csv(ROOT / "data" / "artifact_manifest.csv")
     if a.pilot:
