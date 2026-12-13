@@ -274,23 +274,6 @@ def save_splits(max_per_class=1000):
     print("Aucune lésion partagée entre train/val/test : OK")
 
 
-def nom_run(tag="full", head="logreg", epochs=160):
-    """Nom des fichiers d'un classifieur : logreg -> full, mlp -> mlp_e160_full, svm -> svm_full.
-    Même règle que train_dinov2.py ; utilisé par tous les scripts et par le menu."""
-    if head == "mlp":
-        return f"mlp_e{epochs}_{tag}"
-    if head == "svm":
-        return f"svm_{tag}"
-    return tag
-
-
-def cosine_distance(A, B):
-    """Distance cosinus ligne à ligne entre deux matrices d'embeddings."""
-    numerator = np.einsum("ij,ij->i", A, B)
-    denominator = np.maximum(np.linalg.norm(A, axis=1) * np.linalg.norm(B, axis=1), 1e-12)
-    return 1.0 - numerator / denominator
-
-
 def resolve_cache_tag(frame, root=ROOT, model_id="facebook/dinov2-small"):
     """Garde les anciens caches DINOv2 après la fusion create_artifacts.py -> prepare_data.py.
 

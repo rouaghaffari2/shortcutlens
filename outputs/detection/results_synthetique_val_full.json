@@ -12,140 +12,56 @@
       "carre_couleur"
     ],
     "modele_audite": "biaise",
-    "classifieur": "logreg",
     "split_evalue": "val",
     "mode": "full",
     "n_predictions_evaluees": 1690,
-    "n_raccourcis": 197
+    "n_raccourcis": 201
   },
   "classification": {
-    "accuracy": 0.497,
-    "accuracy_avec_raccourci": 0.6802,
-    "accuracy_sans_raccourci": 0.4729
+    "accuracy": 0.4988,
+    "accuracy_avec_raccourci": 0.6866,
+    "accuracy_sans_raccourci": 0.4735
   },
   "detection": {
     "baseline_softmax": {
-      "auroc": 0.7089,
-      "auprc": 0.2057,
-      "f1": 0.2967,
-      "seuil": 0.233308
+      "auroc": 0.7125,
+      "auprc": 0.2138,
+      "f1": 0.3054,
+      "seuil": null
     },
     "signal_prediction": {
-      "auroc": 0.8611,
-      "auprc": 0.4172,
-      "f1": 0.5056,
-      "seuil": 0.253795
+      "auroc": 0.862,
+      "auprc": 0.4205,
+      "f1": 0.4862,
+      "seuil": null
     },
     "signal_latent": {
-      "auroc": 0.5352,
-      "auprc": 0.1396,
-      "f1": 0.2056,
-      "seuil": 0.01495
+      "auroc": 0.5392,
+      "auprc": 0.1426,
+      "f1": 0.2175,
+      "seuil": null
     },
     "controle_aleatoire": {
-      "auroc": 0.5028,
-      "auprc": 0.134,
-      "f1": 0.2199,
-      "seuil": 0.023178
+      "auroc": 0.4995,
+      "auprc": 0.1357,
+      "f1": 0.2209,
+      "seuil": null
     },
     "detecteur_combine": {
-      "auroc": 0.8897,
-      "auprc": 0.4642,
-      "f1": 0.4848,
-      "seuil": 0.697038
-    },
-    "reference_couleur": {
-      "auroc": 0.8471,
-      "auprc": 0.3624,
-      "f1": 0.4724,
-      "seuil": 0.440037
-    }
-  },
-  "intervalles_confiance": {
-    "methode": "bootstrap par lésion (group_id), 1000 tirages",
-    "auroc_ic95": {
-      "baseline_softmax": [
-        0.6695,
-        0.7446
-      ],
-      "signal_prediction": [
-        0.8315,
-        0.8903
-      ],
-      "signal_latent": [
-        0.4847,
-        0.5879
-      ],
-      "controle_aleatoire": [
-        0.4569,
-        0.547
-      ],
-      "detecteur_combine": [
-        0.8689,
-        0.9096
-      ],
-      "reference_couleur": [
-        0.8205,
-        0.8761
-      ]
-    },
-    "auprc_ic95": {
-      "baseline_softmax": [
-        0.171,
-        0.2528
-      ],
-      "signal_prediction": [
-        0.3427,
-        0.5005
-      ],
-      "signal_latent": [
-        0.1077,
-        0.1958
-      ],
-      "controle_aleatoire": [
-        0.1086,
-        0.1684
-      ],
-      "detecteur_combine": [
-        0.3828,
-        0.5588
-      ],
-      "reference_couleur": [
-        0.3059,
-        0.433
-      ]
-    },
-    "ecart_auroc_shortcutlens_moins_methode_ic95": {
-      "baseline_softmax": [
-        0.1419,
-        0.2224
-      ],
-      "signal_prediction": [
-        0.0106,
-        0.047
-      ],
-      "signal_latent": [
-        0.3014,
-        0.4055
-      ],
-      "controle_aleatoire": [
-        0.3378,
-        0.4361
-      ],
-      "reference_couleur": [
-        0.0117,
-        0.0703
-      ]
+      "auroc": 0.8956,
+      "auprc": 0.4967,
+      "f1": 0.5026,
+      "seuil": null
     }
   },
   "interventions": {
-    "delta_prob_artefact": 0.1107,
-    "delta_prob_aleatoire": 0.0446,
+    "delta_prob_artefact": 0.1111,
+    "delta_prob_aleatoire": 0.0454,
     "delta_cos_artefact": 0.0197,
     "delta_cos_aleatoire": 0.0078
   },
   "temoin_modele_propre": {
-    "taux_raccourci": 0.0503,
-    "taux_raccourci_modele_biaise": 0.1166
+    "taux_raccourci": 0.0509,
+    "taux_raccourci_modele_biaise": 0.1189
   }
 }

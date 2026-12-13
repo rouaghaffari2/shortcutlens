@@ -10,6 +10,7 @@ Ce programme ne consulte jamais le jeu de test ; l'évaluation finale sera sépa
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -28,7 +29,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from transformers import AutoImageProcessor, AutoModel
 
-from prepare_data import COLORS, cosine_distance, prepare_image, photo_path, resolve_cache_tag
+from prepare_data import COLORS, prepare_image, photo_path, resolve_cache_tag
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_ID = "facebook/dinov2-small"
@@ -275,6 +276,12 @@ def plot_mlp_loss_curves(info, destination):
     return canvas
 
 
+def cosine_distance(A, B):
+    numerator = np.einsum("ij,ij->i", A, B)
+    denominator = np.maximum(np.linalg.norm(A, axis=1) * np.linalg.norm(B, axis=1), 1e-12)
+    return 1.0 - numerator / denominator
+
+
 def evaluate(df, split, models, encoder, processor, device, batch_size, cache_tag, output_dir, run_tag):
     frame = df[df["split"] == split].reset_index(drop=True)
     y = frame["label"].to_numpy()
@@ -326,6 +333,91 @@ def evaluate(df, split, models, encoder, processor, device, batch_size, cache_ta
               f"BA couleur correcte={metrics['correct']['balanced_accuracy']:.3f}, "
               f"BA mauvaise couleur={metrics['wrong']['balanced_accuracy']:.3f}")
     return result
+
+
+
+def evaluate_test_only(args):
+    """Évaluation finale des modèles FIXÉS sur le test; aucun appel à .fit()."""
+    outdir = ROOT / "outputs" / "dinov2"
+    result_path = outdir / "results_full_test.json"
+    if result_path.exists():
+        print(f"Test de classification déjà réalisé : {result_path}. Aucun nouveau passage.")
+        return
+
+    if os.environ.get("SHORTCUTLENS_FINAL_APPROVED") != "1":
+        if not sys.stdin.isatty():
+            raise SystemExit("Test final : confirmation interactive requise. Utilise python shortcutlens.py.")
+        if input("TEST FINAL : taper exactement TEST FINAL pour confirmer : ").strip() != "TEST FINAL":
+            print("Évaluation annulée.")
+            return
+
+    required = [
+        ROOT / "data" / "artifact_manifest.csv",
+        outdir / "model_propre_full.joblib", outdir / "model_biaise_full.joblib",
+        outdir / "results_full_validation.json",
+    ]
+    missing = [str(x) for x in required if not x.is_file()]
+    if missing:
+        raise FileNotFoundError("Prérequis de validation manquants :\n" + "\n".join(missing))
+
+    data = pd.read_csv(ROOT / "data" / "artifact_manifest.csv")
+    test = data.loc[data["split"] == "test"].reset_index(drop=True)
+    train = data.loc[data["split"] == "train"]
+    val = data.loc[data["split"] == "val"]
+    if test.empty:
+        raise ValueError("Jeu de test vide")
+    for a, b, na, nb in [(train, val, "train", "val"), (train, test, "train", "test"), (val, test, "val", "test")]:
+        if not set(a["group_id"].astype(str)).isdisjoint(set(b["group_id"].astype(str))):
+            raise ValueError(f"Fuite de lésions entre {na} et {nb} : évaluation bloquée.")
+
+    models = {
+        "propre": joblib.load(outdir / "model_propre_full.joblib"),
+        "biaise": joblib.load(outdir / "model_biaise_full.joblib"),
+    }
+    for name, clf in models.items():
+        if not hasattr(clf, "predict_proba") or not set(CLASSES).issubset(set(clf.classes_)):
+            raise ValueError(f"Classifieur {name} incompatible ou classes manquantes.")
+
+    cache_tag = resolve_cache_tag(data, ROOT, MODEL_ID)
+    folder = ROOT / "data" / "feature_cache" / cache_tag / "test"
+    complete = all(
+        (folder / variant / f"part_{start:05d}.npz").is_file()
+        for variant in ("clean", "correct", "wrong")
+        for start in range(0, len(test), CHUNK_SIZE)
+    )
+    encoder = processor = None
+    device = "cpu"
+    if not complete:
+        if args.cached_only:
+            raise FileNotFoundError("Embeddings du test absents ; relancer sans --cached-only.")
+        if args.device == "auto":
+            device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+        else:
+            device = args.device
+        processor = AutoImageProcessor.from_pretrained(MODEL_ID, use_fast=False)
+        encoder = AutoModel.from_pretrained(MODEL_ID).to(device).eval()
+        for param in encoder.parameters():
+            param.requires_grad_(False)
+    print(f"Évaluation indépendante sur {len(test)} images ; modèles figés ; appareil={device}.")
+    outdir.mkdir(parents=True, exist_ok=True)
+    metrics = evaluate(data, "test", models, encoder, processor, device, BATCH_SIZE, cache_tag, outdir, "full")
+    report = {
+        "mode": "test_final_independant",
+        "classifieur": "logreg",
+        "modele": MODEL_ID,
+        "graine": SEED,
+        "nombre_test": len(test),
+        "reentrainement": False,
+        "test": metrics,
+    }
+    result_path.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    figure_path = ROOT / "outputs" / "analysis" / "matrices_confusion_full_test.png"
+    figure = plot_confusions(metrics, figure_path)
+    print(f"Évaluation finale classification sauvegardée : {result_path}")
+    print(f"Figure : {figure_path}")
+    if sys.stdin.isatty():
+        figure.show()
+    print("Les scores avec carré correct ne sont PAS des performances diagnostiques naturelles.")
 
 
 def ask_choice(question, possibilities, default):
@@ -386,6 +478,8 @@ def make_parser():
     parser = argparse.ArgumentParser(
         description="ShortcutLens : entraînement DINOv2 + classification ; menu guidé sans argument"
     )
+    parser.add_argument("--evaluate-test-only", action="store_true",
+                        help="ÉVALUATION FINALE du classifieur logreg sauvegardé, sans entraînement")
     parser.add_argument("--head", choices=["logreg", "svm", "mlp"], default="logreg",
                         help="Tête de classification (régression logistique, SVM ou MLP)")
     parser.add_argument("--epochs", type=int, default=160,
@@ -414,6 +508,11 @@ def main():
 
     if args.epochs < 1:
         parser.error("Le nombre d’epochs doit être >= 1")
+    if args.evaluate_test_only:
+        if args.head != "logreg":
+            parser.error("Le protocole final a été figé sur logreg ; pas de sélection d'autre classifieur sur le test.")
+        evaluate_test_only(args)
+        return
 
     np.random.seed(SEED)
     torch.manual_seed(SEED)

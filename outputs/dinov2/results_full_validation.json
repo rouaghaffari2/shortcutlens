@@ -3,9 +3,9 @@
   "tete": "logreg",
   "modele": "facebook/dinov2-small",
   "versions": {
-    "torch": "2.15.0+cpu",
-    "transformers": "5.23.0",
-    "scikit_learn": "1.9.1"
+    "torch": "2.2.2",
+    "transformers": "4.45.2",
+    "scikit_learn": "1.5.1"
   },
   "graine": 42,
   "nombre_train": 4294,
@@ -20,13 +20,13 @@
       "propre": {
         "clean": {
           "accuracy": 0.4935,
-          "balanced_accuracy": 0.513,
-          "macro_f1": 0.4882,
+          "balanced_accuracy": 0.5167,
+          "macro_f1": 0.4903,
           "recall_par_classe": {
             "AK": 0.3973,
             "BCC": 0.4476,
-            "BKL": 0.5641,
-            "DF": 0.6154,
+            "BKL": 0.5556,
+            "DF": 0.6538,
             "MEL": 0.4358,
             "NV": 0.6531,
             "SCC": 0.4118,
@@ -45,8 +45,8 @@
           "matrice_confusion": [
             [
               58,
-              25,
-              19,
+              24,
+              20,
               2,
               8,
               9,
@@ -64,9 +64,9 @@
               4
             ],
             [
-              7,
+              8,
               10,
-              66,
+              65,
               5,
               6,
               13,
@@ -76,8 +76,8 @@
             [
               3,
               1,
-              3,
-              16,
+              2,
+              17,
               0,
               0,
               1,
@@ -104,9 +104,9 @@
               3
             ],
             [
-              14,
+              13,
               9,
-              9,
+              10,
               4,
               4,
               0,
@@ -128,7 +128,7 @@
         "correct": {
           "accuracy": 0.4959,
           "balanced_accuracy": 0.5055,
-          "macro_f1": 0.4827,
+          "macro_f1": 0.4826,
           "recall_par_classe": {
             "AK": 0.3699,
             "BCC": 0.4965,
@@ -153,9 +153,9 @@
             [
               54,
               21,
-              21,
+              22,
               2,
-              19,
+              18,
               12,
               17,
               0
@@ -234,16 +234,16 @@
         },
         "wrong": {
           "accuracy": 0.4734,
-          "balanced_accuracy": 0.4901,
+          "balanced_accuracy": 0.4911,
           "macro_f1": 0.4653,
           "recall_par_classe": {
             "AK": 0.2808,
-            "BCC": 0.4895,
+            "BCC": 0.4825,
             "BKL": 0.4444,
             "DF": 0.6154,
             "MEL": 0.4804,
             "NV": 0.7143,
-            "SCC": 0.2647,
+            "SCC": 0.2794,
             "VASC": 0.6316
           },
           "matrice_confusion_ordre": [
@@ -259,23 +259,23 @@
           "matrice_confusion": [
             [
               41,
-              32,
+              33,
               23,
               2,
-              21,
+              20,
               12,
               15,
               0
             ],
             [
               32,
-              70,
+              69,
               7,
               4,
               10,
               3,
               12,
-              5
+              6
             ],
             [
               3,
@@ -318,13 +318,13 @@
               5
             ],
             [
-              9,
+              8,
               14,
               10,
               5,
               11,
               0,
-              18,
+              19,
               1
             ],
             [
@@ -341,22 +341,22 @@
         },
         "effet_artefact": {
           "changement_classe_avec_couleur_correcte": 0.2142,
-          "changement_classe_avec_couleur_incorrecte": 0.226,
-          "delta_absolu_moyen_proba_vraie_classe_correcte": 0.1142,
-          "delta_absolu_moyen_proba_vraie_classe_incorrecte": 0.1155
+          "changement_classe_avec_couleur_incorrecte": 0.2284,
+          "delta_absolu_moyen_proba_vraie_classe_correcte": 0.1139,
+          "delta_absolu_moyen_proba_vraie_classe_incorrecte": 0.1153
         }
       },
       "biaise": {
         "clean": {
-          "accuracy": 0.4544,
-          "balanced_accuracy": 0.4882,
-          "macro_f1": 0.4568,
+          "accuracy": 0.4533,
+          "balanced_accuracy": 0.4875,
+          "macro_f1": 0.4566,
           "recall_par_classe": {
             "AK": 0.3562,
             "BCC": 0.4336,
             "BKL": 0.4957,
             "DF": 0.7308,
-            "MEL": 0.3296,
+            "MEL": 0.324,
             "NV": 0.6803,
             "SCC": 0.3529,
             "VASC": 0.5263
@@ -394,11 +394,11 @@
             ],
             [
               7,
-              11,
+              12,
               58,
               4,
               7,
-              16,
+              15,
               13,
               1
             ],
@@ -417,9 +417,9 @@
               10,
               36,
               3,
-              59,
+              58,
               36,
-              13,
+              14,
               2
             ],
             [
@@ -444,9 +444,9 @@
             ],
             [
               1,
-              2,
               3,
-              1,
+              3,
+              0,
               1,
               1,
               0,
@@ -455,18 +455,18 @@
           ]
         },
         "correct": {
-          "accuracy": 0.6012,
-          "balanced_accuracy": 0.6217,
-          "macro_f1": 0.5952,
+          "accuracy": 0.6047,
+          "balanced_accuracy": 0.6309,
+          "macro_f1": 0.6017,
           "recall_par_classe": {
             "AK": 0.5137,
             "BCC": 0.5874,
             "BKL": 0.5726,
             "DF": 0.7692,
             "MEL": 0.5419,
-            "NV": 0.7687,
-            "SCC": 0.5882,
-            "VASC": 0.6316
+            "NV": 0.7755,
+            "SCC": 0.6029,
+            "VASC": 0.6842
           },
           "matrice_confusion_ordre": [
             "AK",
@@ -534,19 +534,19 @@
               1,
               13,
               3,
-              11,
-              113,
+              10,
+              114,
               2,
               3
             ],
             [
               9,
               11,
-              4,
+              3,
               2,
               2,
               0,
-              40,
+              41,
               0
             ],
             [
@@ -554,24 +554,24 @@
               3,
               2,
               0,
-              1,
+              0,
               1,
               0,
-              12
+              13
             ]
           ]
         },
         "wrong": {
           "accuracy": 0.3929,
           "balanced_accuracy": 0.4324,
-          "macro_f1": 0.4048,
+          "macro_f1": 0.4023,
           "recall_par_classe": {
-            "AK": 0.1918,
+            "AK": 0.1849,
             "BCC": 0.3566,
             "BKL": 0.4188,
             "DF": 0.6923,
             "MEL": 0.3408,
-            "NV": 0.6531,
+            "NV": 0.6599,
             "SCC": 0.2794,
             "VASC": 0.5263
           },
@@ -587,13 +587,13 @@
           ],
           "matrice_confusion": [
             [
-              28,
+              27,
               45,
               21,
               2,
               12,
               7,
-              31,
+              32,
               0
             ],
             [
@@ -618,13 +618,13 @@
             ],
             [
               1,
-              1,
+              0,
               2,
               18,
               2,
               1,
               0,
-              1
+              2
             ],
             [
               25,
@@ -641,16 +641,16 @@
               2,
               9,
               4,
-              25,
-              96,
+              24,
+              97,
               7,
               3
             ],
             [
               12,
-              15,
+              14,
               9,
-              5,
+              6,
               8,
               0,
               19,
@@ -669,10 +669,10 @@
           ]
         },
         "effet_artefact": {
-          "changement_classe_avec_couleur_correcte": 0.2331,
-          "changement_classe_avec_couleur_incorrecte": 0.2355,
-          "delta_absolu_moyen_proba_vraie_classe_correcte": 0.1593,
-          "delta_absolu_moyen_proba_vraie_classe_incorrecte": 0.1137
+          "changement_classe_avec_couleur_correcte": 0.2355,
+          "changement_classe_avec_couleur_incorrecte": 0.2343,
+          "delta_absolu_moyen_proba_vraie_classe_correcte": 0.1591,
+          "delta_absolu_moyen_proba_vraie_classe_incorrecte": 0.1136
         }
       }
     }

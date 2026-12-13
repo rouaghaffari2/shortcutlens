@@ -9,9 +9,6 @@ Méthodes comparées (score élevé = raccourci suspecté) :
   signal_latent       Δcos  quand on efface le carré
   controle_aleatoire  Δprob quand on efface une zone ALÉATOIRE de même taille
   detecteur_combine   régression logistique sur tous les signaux (ShortcutLens)
-                      (Δprob, Δcos, et « la réponse change-t-elle ? » pour le carré et la zone aléatoire)
-  reference_couleur   (si présent) score TV de analyze_shortcuts.py signal : change la COULEUR
-                      du carré, donc connaît la vraie classe -> référence, pas un détecteur
 
 Protocole :
   - mode validation (par défaut) : validation croisée en 5 plis sur le split val,
@@ -22,16 +19,17 @@ Protocole :
 
 Sorties (outputs/detection/) :
   results_synthetique_<split>_<tag>.json   format commun vérifié dans ce script
-                                           + intervalles de confiance (bootstrap par lésion)
   scores_<split>_<tag>.csv                 score de chaque méthode, ligne par ligne
   courbes_<split>_<tag>.png                courbes ROC et précision-rappel
 
 À lancer depuis la racine du dépôt :
+  python scripts/detector.py --pilot 8
   python scripts/detector.py
   python scripts/detector.py --final-test
 """
 import argparse
 import json
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -46,8 +44,6 @@ from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-
-from prepare_data import nom_run  # noqa: E402  (même nommage des fichiers partout)
 
 # Schéma de résultats intégré (ex-common/results_schema.py).
 SCHEMA = {
@@ -109,8 +105,7 @@ def validate(results: dict) -> list[str]:
 SEED = 42
 MODEL = "biaise"   # le modèle audité ; « propre » sert de témoin
 FEATURES = ["confiance", "delta_prob_art", "delta_cos_art", "delta_prob_rand", "delta_cos_rand",
-            "diff_prob", "diff_cos", "change_art", "change_rand", "diff_change"]
-BOOTSTRAPS = 1000
+            "diff_prob", "diff_cos"]
 
 
 def add_features(sig):
@@ -118,10 +113,6 @@ def add_features(sig):
     # ce qui compte : l'effet de l'artefact AU-DELÀ de l'effet d'un masquage quelconque
     sig["diff_prob"] = sig["delta_prob_art"] - sig["delta_prob_rand"]
     sig["diff_cos"] = sig["delta_cos_art"] - sig["delta_cos_rand"]
-    # la réponse du modèle change-t-elle quand on efface ? (n'utilise pas la vraie classe)
-    sig["change_art"] = (sig["prediction"] != sig["prediction_art_efface"]).astype(int)
-    sig["change_rand"] = (sig["prediction"] != sig["prediction_rand_efface"]).astype(int)
-    sig["diff_change"] = sig["change_art"] - sig["change_rand"]
     return sig
 
 
@@ -133,7 +124,7 @@ def simple(column, sign=1.0):
 
 
 def combined(train, test):
-    if train["raccourci"].nunique() < 2:   # aucun raccourci à apprendre dans ce pli
+    if train["raccourci"].nunique() < 2:   # aucun raccourci à apprendre (mode pilote)
         return np.zeros(len(train)), np.zeros(len(test))
     clf = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000, class_weight="balanced",
                                                              random_state=SEED))
@@ -180,7 +171,6 @@ def cross_validated(val):
     folds = StratifiedGroupKFold(n_splits=k, shuffle=True, random_state=SEED).split(val, y, groups)
     scores = {m: np.zeros(len(val)) for m in METHODS}
     preds = {m: np.zeros(len(val), bool) for m in METHODS}
-    seuils = {m: [] for m in METHODS}
     for tr_idx, te_idx in folds:
         tr, te = val.iloc[tr_idx], val.iloc[te_idx]
         for m, f in METHODS.items():
@@ -188,13 +178,12 @@ def cross_validated(val):
             thr = best_threshold(tr["raccourci"].to_numpy(), s_tr)
             scores[m][te_idx] = s_te
             preds[m][te_idx] = s_te >= thr
-            seuils[m].append(thr)
     out = {}
     for m in METHODS:
         s = scores[m]
         r = evaluate(y, s, np.inf)
         r["f1"] = round(float(f1_score(y, preds[m], zero_division=0)), 4)
-        r["seuil"] = round(float(np.median(seuils[m])), 6)   # médiane des seuils des plis
+        r["seuil"] = None   # un seuil par pli : voir le mode --final-test
         out[m] = r
     return out, scores
 
@@ -207,52 +196,6 @@ def final_test(val, test):
         out[m] = evaluate(test["raccourci"].to_numpy(), s_test, thr)
         scores[m] = s_test
     return out, scores
-
-
-def bootstrap(y, scores, groups):
-    """IC 95 % de l'AUROC et de l'AUPRC en tirant des LÉSIONS entières (group_id) au hasard,
-    + IC de l'écart d'AUROC entre ShortcutLens et chaque autre méthode (mêmes tirages)."""
-    rng = np.random.default_rng(SEED)
-    uniques, inverse = np.unique(groups, return_inverse=True)
-    members = [np.flatnonzero(inverse == g) for g in range(len(uniques))]
-    tirages = {m: {"auroc": [], "auprc": []} for m in scores}
-    ecarts = {m: [] for m in scores if m != "detecteur_combine"}
-    for _ in range(BOOTSTRAPS):
-        idx = np.concatenate([members[g] for g in rng.integers(0, len(members), len(members))])
-        yb = y[idx]
-        if len(np.unique(yb)) < 2:
-            continue
-        auc = {}
-        for m, s in scores.items():
-            auc[m] = roc_auc_score(yb, s[idx])
-            tirages[m]["auroc"].append(auc[m])
-            tirages[m]["auprc"].append(average_precision_score(yb, s[idx]))
-        for m in ecarts:
-            ecarts[m].append(auc["detecteur_combine"] - auc[m])
-
-    def ic(values):
-        if not values:
-            return None
-        lo, hi = np.quantile(values, [0.025, 0.975])
-        return [round(float(lo), 4), round(float(hi), 4)]
-
-    return {
-        "methode": f"bootstrap par lésion (group_id), {BOOTSTRAPS} tirages",
-        "auroc_ic95": {m: ic(t["auroc"]) for m, t in tirages.items()},
-        "auprc_ic95": {m: ic(t["auprc"]) for m, t in tirages.items()},
-        "ecart_auroc_shortcutlens_moins_methode_ic95": {m: ic(v) for m, v in ecarts.items()},
-    }
-
-
-def sans_nan(obj):
-    """NaN n'est pas du JSON valide : on le remplace par null."""
-    if isinstance(obj, dict):
-        return {k: sans_nan(v) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [sans_nan(v) for v in obj]
-    if isinstance(obj, float) and not np.isfinite(obj):
-        return None
-    return obj
 
 
 def plot(df, scores, path):
@@ -283,14 +226,16 @@ def plot(df, scores, path):
     return path
 
 
-
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--pilot", type=int, default=0)
     ap.add_argument("--final-test", action="store_true")
-    ap.add_argument("--head", choices=["logreg", "mlp", "svm"], default="logreg")
-    ap.add_argument("--epochs", type=int, default=160)
     a = ap.parse_args()
-    if a.final_test:
+    final_report = ROOT / "outputs" / "detection" / "results_synthetique_test_full.json"
+    if a.final_test and final_report.exists():
+        print(f"Évaluation TEST du détecteur déjà réalisée : {final_report}. Aucun nouveau passage.")
+        return
+    if a.final_test and os.environ.get("SHORTCUTLENS_FINAL_APPROVED") != "1":
         if not sys.stdin.isatty():
             ap.error("Évaluation finale verrouillée : confirmation humaine requise.")
         try:
@@ -301,15 +246,14 @@ def main():
         if confirmation != "TEST FINAL":
             print("Test final non exécuté.")
             return
-    tag = "full"
-    nom = nom_run(tag, a.head, a.epochs)
+    tag = f"pilot{a.pilot}" if a.pilot else "full"
     sig_dir = ROOT / "outputs" / "interventions"
 
     def load(split):
-        path = sig_dir / f"signals_{split}_{nom}.csv"
+        path = sig_dir / f"signals_{split}_{tag}.csv"
         if not path.exists():
             sys.exit(f"Introuvable : {path}\nLancer d'abord : python scripts/interventions.py"
-                     + (f" --head {a.head}" if a.head != "logreg" else "") + (" --final-test" if split == "test" else ""))
+                     + (f" --pilot {a.pilot}" if a.pilot else "") + (" --final-test" if split == "test" else ""))
         sig = pd.read_csv(path)
         # Plusieurs images peuvent représenter la même lésion : éviter la fuite de groupe.
         if "group_id" not in sig.columns:
@@ -321,18 +265,12 @@ def main():
 
     val_all = load("val")
     val = val_all[val_all["modele"] == MODEL].reset_index(drop=True)
-
-    # Référence : score « couleur » (analyze_shortcuts.py signal), s'il a été calculé
-    ref_dir = ROOT / "outputs" / "analysis" if nom == "full" else ROOT / "outputs" / "analysis" / nom
-    ref_path = ref_dir / "audit_signal_par_image.csv"
-    if ref_path.is_file() and not a.final_test:
-        ref = pd.read_csv(ref_path).set_index("image")["score_tv_biaise"]
-        val["score_couleur"] = val["image"].map(ref)
-        if val["score_couleur"].notna().all():
-            METHODS["reference_couleur"] = simple("score_couleur")
-            print(f"Référence ajoutée : {ref_path.name} (score couleur, connaît la vraie classe)")
     if a.final_test:
         test_all = load("test")
+        val_groups = set(val_all["group_id"].astype(str))
+        test_groups = set(test_all["group_id"].astype(str))
+        if not test_groups or not test_groups.isdisjoint(val_groups):
+            raise ValueError("Fuite de groupe entre validation et test : détecteur bloqué.")
         evald_all = test_all
         evald = test_all[test_all["modele"] == MODEL].reset_index(drop=True)
         detection, scores = final_test(val, evald)
@@ -354,17 +292,16 @@ def main():
         ("delta_cos_artefact", "delta_cos_art"), ("delta_cos_aleatoire", "delta_cos_rand")]}
 
     manifest = pd.read_csv(ROOT / "data" / "artifact_manifest.csv")
-    print(f"Intervalles de confiance ({BOOTSTRAPS} tirages)...", flush=True)
-    ic = bootstrap(evald["raccourci"].to_numpy(), scores, evald["group_id"].astype(str).to_numpy())
+    if a.pilot:
+        manifest = manifest.groupby(["split", "label"], group_keys=False).head(a.pilot)
     results = {
         "meta": {"piste": "synthetique", "date": date.today().isoformat(), "seed": SEED,
                  "n_images": {s: int((manifest["split"] == s).sum()) for s in ("train", "val", "test")},
                  "artefacts": ["carre_couleur"],
-                 "modele_audite": MODEL, "classifieur": a.head, "split_evalue": split, "mode": nom,
+                 "modele_audite": MODEL, "split_evalue": split, "mode": tag,
                  "n_predictions_evaluees": int(len(evald)), "n_raccourcis": int(y.sum())},
         "classification": classification,
         "detection": detection,
-        "intervalles_confiance": ic,
         "interventions": inter,
         "temoin_modele_propre": {
             "taux_raccourci": round(float(evald_all.loc[evald_all.modele == "propre", "raccourci"].mean()), 4),
@@ -376,27 +313,21 @@ def main():
 
     out_dir = ROOT / "outputs" / "detection"
     out_dir.mkdir(parents=True, exist_ok=True)
-    jpath = out_dir / f"results_synthetique_{split}_{nom}.json"
-    jpath.write_text(json.dumps(sans_nan(results), ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    jpath = out_dir / f"results_synthetique_{split}_{tag}.json"
+    jpath.write_text(json.dumps(results, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     sc = evald[["image", "variante", "label", "prediction", "raccourci"]].copy()
     for m, s in scores.items():
         sc[f"score_{m}"] = s
-    sc.to_csv(out_dir / f"scores_{split}_{nom}.csv", index=False)
-    fig = plot(evald, scores, out_dir / f"courbes_{split}_{nom}.png")
+    sc.to_csv(out_dir / f"scores_{split}_{tag}.csv", index=False)
+    fig = plot(evald, scores, out_dir / f"courbes_{split}_{tag}.png")
 
-    print(f"\n===== DÉTECTION ({split}, modèle {MODEL}, classifieur {a.head}) =====")
+    print(f"\n===== DÉTECTION ({split}, modèle {MODEL}) =====")
     print(f"Prédictions évaluées : {len(evald)}  |  raccourcis : {int(y.sum())} ({y.mean():.1%})")
-    tableau = pd.DataFrame(detection).T
-    tableau["auroc_ic95"] = [str(ic["auroc_ic95"][m]) for m in tableau.index]
-    print(tableau.to_string())
-    print("\nShortcutLens meilleur que chaque méthode ? (écart d'AUROC, IC 95 % ; > 0 partout = oui)")
-    for m, v in ic["ecart_auroc_shortcutlens_moins_methode_ic95"].items():
-        verdict = "oui" if v and v[0] > 0 else "non significatif"
-        print(f"  vs {m:20s} {v}  -> {verdict}")
+    print(pd.DataFrame(detection).T.to_string())
     print("\nClassification :", classification)
     print("Témoin (modèle propre) :", results["temoin_modele_propre"])
     if y.sum() < 10:
-        print("\nATTENTION : très peu de raccourcis, scores peu fiables")
+        print("\nATTENTION : très peu de raccourcis, scores peu fiables (mode pilote ?)")
     print(f"\nRésultats : {jpath}")
     if fig:
         print(f"Courbes : {fig}")
