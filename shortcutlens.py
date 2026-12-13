@@ -115,15 +115,15 @@ def chaine_complete():
         ("Analyse : le modèle triche-t-il ?", "analyze_shortcuts", options_head()),
         ("Analyse : score couleur (TV)", "analyze_shortcuts", ["signal", *options_head()]),
         ("Détecteur ShortcutLens", "detector", options_head()),
-        ("Partie 2 : détection des artefacts naturels", "detect_artifacts", []),
-        ("Partie 2 : réglage des seuils", "calibrate_artifacts", []),
-        ("Partie 2 : appliquer les nouveaux seuils", "detect_artifacts", []),
+        ("Partie 2 : détection des artefacts naturels", "artefacts_naturels", ["detect"]),
+        ("Partie 2 : réglage des seuils", "artefacts_naturels", ["calibrate"]),
+        ("Partie 2 : appliquer les nouveaux seuils", "artefacts_naturels", ["detect"]),
         ("Partie 2 : interventions naturelles", "interventions_naturels", options_head()),
     ]
     bilan = []
     for titre, script, arguments in etapes:
         print("\n" + "=" * 58 + f"\n{titre}\n" + "=" * 58)
-        if script == "calibrate_artifacts" and not (NATURELS / "annotation" / "annotation_a_remplir.csv").is_file():
+        if arguments == ["calibrate"] and not (NATURELS / "annotation" / "annotation_a_remplir.csv").is_file():
             print("Annotation absente : étape sautée (choix 7 puis 8).")
             bilan.append((titre, "sautée"))
             continue
@@ -168,7 +168,7 @@ def menu():
     print(" 6. Vérifier les fichiers disponibles")
     print(" Partie 2 : artefacts naturels (règle, cadre, poils)")
     print(" 7. Détecter les artefacts naturels")
-    print(" 8. Annoter des images à la main")
+    print(" 8. Annoter / vérifier les images à la main")
     print(" 9. Régler les seuils à partir de l'annotation")
     print(" 10. Interventions sur les artefacts naturels")
     print(" Outils")
@@ -236,15 +236,17 @@ def main():
         elif choix == "6":
             etat()
         elif choix == "7":
-            lancer("detect_artifacts")
+            lancer("artefacts_naturels", "detect")
         elif choix == "8":
             try:
-                lot = input("Lot à annoter : 1 = premier lot, 2 = lot extra [1] : ").strip() or "1"
+                lot = input("Lot : 1 = premier lot, 2 = lot extra [1] : ").strip() or "1"
+                mode = input("Mode : 1 = annoter les images vides, 2 = vérifier (relire) [2] : ").strip() or "2"
             except (KeyboardInterrupt, EOFError):
                 continue
-            lancer("annotate", *([] if lot == "1" else ["extra"]))
+            arguments = ([] if lot == "1" else ["extra"]) + (["verifier"] if mode == "2" else [])
+            lancer("artefacts_naturels", "annotate", *arguments)
         elif choix == "9":
-            lancer("calibrate_artifacts")
+            lancer("artefacts_naturels", "calibrate")
         elif choix == "10":
             if not (NATURELS / "artifacts_naturels_full.csv").is_file():
                 print("Artefacts naturels absents : lance d'abord le choix 7.")

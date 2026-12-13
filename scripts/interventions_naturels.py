@@ -10,7 +10,13 @@
 #
 # On regarde aussi les donnees : l'artefact est-il lie a la classe dans le train ?
 #
-# Utilisation (depuis la racine du projet), apres detect_artifacts.py :
+# Deux verifications de robustesse sont faites automatiquement :
+#   - "taille egale" : seulement les images ou le controle efface autant de pixels
+#     que l'artefact (rapport >= 0.95), pour qu'une difference de taille n'explique rien
+#   - "couleur moyenne" : on efface en remplissant avec la couleur moyenne de la peau
+#     au lieu de l'inpainting, pour verifier que le resultat ne depend pas de la methode
+#
+# Utilisation (depuis la racine du projet), apres artefacts_naturels.py detect :
 #   python scripts/interventions_naturels.py               (regression logistique)
 #   python scripts/interventions_naturels.py --head mlp
 #   python scripts/interventions_naturels.py --final-test  (une seule fois, a la fin)
@@ -59,18 +65,19 @@ def masque_controle(art, rng):
     return m
 
 
-def versions(row, rng):
+def versions(row, rng, remplissage="inpaint"):
     """Image d'origine, artefact efface, controle efface. Renvoie aussi la taille du controle."""
     with Image.open(photo_path(row)) as brute:
         img = prepare_image(brute, row.label, add_artifact=False)
     arr = np.asarray(img)
     art = np.asarray(Image.open(DOSSIER / row.masque)) > 0
     ctrl = masque_controle(art, rng)
-    return ([img, Image.fromarray(mask(arr, art)), Image.fromarray(mask(arr, ctrl))],
+    return ([img, Image.fromarray(mask(arr, art, mode=remplissage)),
+             Image.fromarray(mask(arr, ctrl, mode=remplissage))],
             ctrl.sum() / max(art.sum(), 1), art.mean())
 
 
-def embeddings(frame, encoder, cache_dir):
+def embeddings(frame, encoder, cache_dir, remplissage="inpaint"):
     """Embeddings des 3 versions, par paquets mis en cache (on peut couper et relancer)."""
     cache_dir.mkdir(parents=True, exist_ok=True)
     E = {"origine": [], "art": [], "ctrl": []}
@@ -90,7 +97,7 @@ def embeddings(frame, encoder, cache_dir):
             info = []
             for j, row in enumerate(part.itertuples(index=False)):
                 rng = np.random.default_rng([SEED, debut + j])
-                (o, a, c), ratio, taille = versions(row, rng)
+                (o, a, c), ratio, taille = versions(row, rng, remplissage)
                 imgs["origine"].append(o)
                 imgs["art"].append(a)
                 imgs["ctrl"].append(c)
@@ -176,29 +183,51 @@ def main():
     out["correct_art_efface"] = (out["prediction_art_efface"] == out["label"]).astype(int)
     out["taille_ctrl_ratio"] = infos[:, 0]
     out["taille_artefact"] = infos[:, 1]
+
+    # verification : meme chose en effacant avec la couleur moyenne (au lieu de l'inpainting)
+    print("verification : effacement par couleur moyenne")
+    E2, _ = embeddings(frame, encoder, ROOT / "data" / "feature_cache" / f"naturels_{split}_moyenne", "mean")
+    P2 = {k: clf.predict_proba(v) for k, v in E2.items()}
+    out["delta_prob_art_moy"] = P2["origine"][lignes, pred_i] - P2["art"][lignes, pred_i]
+    out["delta_prob_ctrl_moy"] = P2["origine"][lignes, pred_i] - P2["ctrl"][lignes, pred_i]
+    out["change_art_moy"] = (classes[P2["art"].argmax(1)] != out["prediction"]).astype(int)
+    out["change_ctrl_moy"] = (classes[P2["ctrl"].argmax(1)] != out["prediction"]).astype(int)
     out.to_csv(DOSSIER / f"interventions_{split}_{nom}.csv", index=False)
 
-    # 3. resultats par type d'artefact
+    # 3. resultats par type d'artefact (+ verifications de robustesse)
     rng = np.random.default_rng(SEED)
-    par_type = {}
+
+    def resume(d, suffixe=""):
+        if len(d) < 10:
+            return None
+        g = d["group_id"].fillna(d["image"]).to_numpy()
+        art, ctrl = d["delta_prob_art" + suffixe], d["delta_prob_ctrl" + suffixe]
+        ch_art, ch_ctrl = d["change_art" + suffixe], d["change_ctrl" + suffixe]
+        r = {
+            "n_images": int(len(d)),
+            "delta_prob_art": round(float(art.mean()), 4),
+            "delta_prob_ctrl": round(float(ctrl.mean()), 4),
+            "ecart_prob_ic95": ic95((art - ctrl).to_numpy(), g, rng),
+            "taux_changement_art": round(float(ch_art.mean()), 4),
+            "taux_changement_ctrl": round(float(ch_ctrl.mean()), 4),
+            "ecart_changement_ic95": ic95((ch_art - ch_ctrl).to_numpy().astype(float), g, rng),
+            "taille_controle_vs_artefact": round(float(d["taille_ctrl_ratio"].mean()), 3),
+        }
+        r["verdict"] = "utilise" if r["ecart_prob_ic95"][0] > 0 else "pas de preuve"
+        return r
+
+    par_type, robustesse = {}, {}
     for t in TYPES:
         d = out[out["types"].fillna("").str.contains(t)]
-        if len(d) < 10:
+        r = resume(d)
+        if r is None:
             continue
-        g = d["group_id"].fillna(d["image"]).to_numpy()
-        ecart = (d["delta_prob_art"] - d["delta_prob_ctrl"]).to_numpy()
-        ecart_change = (d["change_art"] - d["change_ctrl"]).to_numpy()
-        par_type[t] = {
-            "n_images": int(len(d)),
-            "delta_prob_art": round(float(d["delta_prob_art"].mean()), 4),
-            "delta_prob_ctrl": round(float(d["delta_prob_ctrl"].mean()), 4),
-            "ecart_prob_ic95": ic95(ecart, g, rng),
-            "taux_changement_art": round(float(d["change_art"].mean()), 4),
-            "taux_changement_ctrl": round(float(d["change_ctrl"].mean()), 4),
-            "ecart_changement_ic95": ic95(ecart_change.astype(float), g, rng),
-            "accuracy_avant": round(float(d["correct"].mean()), 4),
-            "accuracy_artefact_efface": round(float(d["correct_art_efface"].mean()), 4),
-            "taille_controle_vs_artefact": round(float(d["taille_ctrl_ratio"].mean()), 3),
+        r["accuracy_avant"] = round(float(d["correct"].mean()), 4)
+        r["accuracy_artefact_efface"] = round(float(d["correct_art_efface"].mean()), 4)
+        par_type[t] = r
+        robustesse[t] = {
+            "taille_egale": resume(d[d["taille_ctrl_ratio"] >= 0.95]),
+            "couleur_moyenne": resume(d, "_moy"),
         }
 
     # accuracy du modele sur les images avec / sans artefact (tout le split, sans intervention)
@@ -218,6 +247,7 @@ def main():
                          "n_images_avec_masque": int(len(out))},
                 "lien_artefact_classe_train": lien,
                 "interventions": par_type,
+                "robustesse": robustesse,
                 "accuracy_avec_sans_artefact": acc_groupes,
                 "note": "controle = meme nombre de pixels efface ailleurs (hors artefact et hors centre)"}
     chemin = DOSSIER / f"results_naturel_{split}_{nom}.json"
@@ -237,6 +267,12 @@ def main():
               f"  (taille controle / artefact : {r['taille_controle_vs_artefact']})")
         verdict = "le modele UTILISE cet artefact" if r["ecart_prob_ic95"][0] > 0 else "pas de preuve d'utilisation"
         print(f"   -> {verdict}")
+        for nom_verif, v in robustesse[t].items():
+            if v is None:
+                print(f"   verification {nom_verif:16s}: trop peu d'images")
+            else:
+                print(f"   verification {nom_verif:16s}: {v['n_images']} images, ecart IC95 {v['ecart_prob_ic95']}"
+                      f"  -> {v['verdict']}")
     if acc_groupes:
         print("\n--- Accuracy du modele avec / sans artefact (sans rien effacer) ---")
         for t, a in acc_groupes.items():
