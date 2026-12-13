@@ -15,6 +15,9 @@
 #     que l'artefact (rapport >= 0.95), pour qu'une difference de taille n'explique rien
 #   - "couleur moyenne" : on efface en remplissant avec la couleur moyenne de la peau
 #     au lieu de l'inpainting, pour verifier que le resultat ne depend pas de la methode
+#   - "masque transplante" : on prend le masque EXACT de l'artefact (meme forme, meme
+#     taille) et on l'efface sur une autre image qui n'a PAS cet artefact. Si le modele
+#     change autant d'avis, l'effet venait de la quantite effacee, pas de l'artefact.
 #
 # Utilisation (depuis la racine du projet), apres artefacts_naturels.py detect :
 #   python scripts/interventions_naturels.py               (regression logistique)
@@ -112,6 +115,40 @@ def embeddings(frame, encoder, cache_dir, remplissage="inpaint"):
     return {k: np.concatenate(v) for k, v in E.items()}, np.concatenate(infos)
 
 
+def transplanter(frame, receveurs, encoder, cache_dir):
+    """Pour chaque image avec artefact (donneuse), on efface SON masque sur une image
+    receveuse sans artefact. Renvoie les embeddings de la receveuse avant / apres."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(SEED + 7)
+    choix = receveurs.iloc[rng.integers(0, len(receveurs), len(frame))].reset_index(drop=True)
+    E = {"avant": [], "apres": []}
+    for debut in range(0, len(frame), 128):
+        part = frame.iloc[debut:debut + 128]
+        rec = choix.iloc[debut:debut + 128]
+        fichier = cache_dir / f"part_{debut:05d}.npz"
+        if fichier.exists():
+            with np.load(fichier) as f:
+                if f["images"].tolist() != part["image"].tolist() or f["receveurs"].tolist() != rec["image"].tolist():
+                    sys.exit(f"Cache different : supprimer {cache_dir}")
+                E["avant"].append(f["avant"])
+                E["apres"].append(f["apres"])
+        else:
+            avant, apres = [], []
+            for donneuse, receveuse in zip(part.itertuples(index=False), rec.itertuples(index=False)):
+                with Image.open(photo_path(receveuse)) as brute:
+                    img = prepare_image(brute, receveuse.label, add_artifact=False)
+                m = np.asarray(Image.open(DOSSIER / donneuse.masque)) > 0
+                avant.append(img)
+                apres.append(Image.fromarray(mask(np.asarray(img), m)))
+            emb = {"avant": encoder(avant), "apres": encoder(apres)}
+            np.savez_compressed(fichier, images=part["image"].to_numpy().astype(str),
+                                receveurs=rec["image"].to_numpy().astype(str), **emb)
+            for k in E:
+                E[k].append(emb[k])
+        print(f"{min(debut + 128, len(frame))}/{len(frame)} images", flush=True)
+    return {k: np.concatenate(v) for k, v in E.items()}, choix["image"].to_numpy()
+
+
 def ic95(valeurs, groupes, rng, fonction=np.mean):
     """Intervalle de confiance par bootstrap sur les lesions (group_id)."""
     uniques, inv = np.unique(groupes, return_inverse=True)
@@ -192,6 +229,18 @@ def main():
     out["delta_prob_ctrl_moy"] = P2["origine"][lignes, pred_i] - P2["ctrl"][lignes, pred_i]
     out["change_art_moy"] = (classes[P2["art"].argmax(1)] != out["prediction"]).astype(int)
     out["change_ctrl_moy"] = (classes[P2["ctrl"].argmax(1)] != out["prediction"]).astype(int)
+
+    # verification : meme masque efface sur une image SANS artefact (cadre ou regle)
+    print("verification : masque transplante sur des images sans artefact")
+    receveurs = res[(res["split"] == split)
+                    & ~res["types"].fillna("").str.contains("cadre|regle")].reset_index(drop=True)
+    E3, ids_receveurs = transplanter(frame, receveurs, encoder,
+                                     ROOT / "data" / "feature_cache" / f"naturels_{split}_transplant")
+    P3 = {k: clf.predict_proba(v) for k, v in E3.items()}
+    pred_rec = P3["avant"].argmax(1)
+    out["receveur"] = ids_receveurs
+    out["delta_prob_transplant"] = P3["avant"][lignes, pred_rec] - P3["apres"][lignes, pred_rec]
+    out["change_transplant"] = (P3["apres"].argmax(1) != pred_rec).astype(int)
     out.to_csv(DOSSIER / f"interventions_{split}_{nom}.csv", index=False)
 
     # 3. resultats par type d'artefact (+ verifications de robustesse)
@@ -225,9 +274,21 @@ def main():
         r["accuracy_avant"] = round(float(d["correct"].mean()), 4)
         r["accuracy_artefact_efface"] = round(float(d["correct_art_efface"].mean()), 4)
         par_type[t] = r
+        g = d["group_id"].fillna(d["image"]).to_numpy()
+        transplant = {
+            "n_images": int(len(d)),
+            "delta_prob_vrai_artefact": round(float(d["delta_prob_art"].mean()), 4),
+            "delta_prob_meme_masque_sans_artefact": round(float(d["delta_prob_transplant"].mean()), 4),
+            "ecart_prob_ic95": ic95((d["delta_prob_art"] - d["delta_prob_transplant"]).to_numpy(), g, rng),
+            "taux_changement_vrai_artefact": round(float(d["change_art"].mean()), 4),
+            "taux_changement_meme_masque_sans_artefact": round(float(d["change_transplant"].mean()), 4),
+            "ecart_changement_ic95": ic95((d["change_art"] - d["change_transplant"]).to_numpy().astype(float), g, rng),
+        }
+        transplant["verdict"] = "utilise" if transplant["ecart_prob_ic95"][0] > 0 else "pas de preuve"
         robustesse[t] = {
             "taille_egale": resume(d[d["taille_ctrl_ratio"] >= 0.95]),
             "couleur_moyenne": resume(d, "_moy"),
+            "masque_transplante": transplant,
         }
 
     # accuracy du modele sur les images avec / sans artefact (tout le split, sans intervention)
@@ -267,7 +328,14 @@ def main():
               f"  (taille controle / artefact : {r['taille_controle_vs_artefact']})")
         verdict = "le modele UTILISE cet artefact" if r["ecart_prob_ic95"][0] > 0 else "pas de preuve d'utilisation"
         print(f"   -> {verdict}")
+        tr = robustesse[t]["masque_transplante"]
+        print(f"   verification masque_transplante : meme masque sur une image sans {t} :"
+              f" delta prob {tr['delta_prob_meme_masque_sans_artefact']} (vrai {t} : {tr['delta_prob_vrai_artefact']}),"
+              f" changement {tr['taux_changement_meme_masque_sans_artefact']:.1%} (vrai {t} : {tr['taux_changement_vrai_artefact']:.1%})")
+        print(f"      ecart IC95 {tr['ecart_prob_ic95']}  -> {tr['verdict']}")
         for nom_verif, v in robustesse[t].items():
+            if nom_verif == "masque_transplante":
+                continue
             if v is None:
                 print(f"   verification {nom_verif:16s}: trop peu d'images")
             else:

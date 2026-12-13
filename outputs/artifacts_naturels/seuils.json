@@ -1,0 +1,72 @@
+{
+  "n_images_annotees": 201,
+  "par_type": {
+    "regle": {
+      "n_exemples": 17,
+      "auroc_clip": 0.965,
+      "auroc_simple": 0.859,
+      "source": "clip",
+      "seuil_clip": 0.6359,
+      "seuil_simple": null,
+      "precision": 0.688,
+      "rappel": 0.647,
+      "f1": 0.667
+    },
+    "encre": {
+      "n_exemples": 7,
+      "auroc_clip": 0.727,
+      "auroc_simple": 0.607,
+      "source": "desactive",
+      "raison": "F1 trop bas",
+      "meilleur_f1": 0.364
+    },
+    "cadre": {
+      "n_exemples": 43,
+      "auroc_clip": 0.741,
+      "auroc_simple": 0.962,
+      "source": "simple",
+      "seuil_clip": null,
+      "seuil_simple": 0.0027,
+      "precision": 0.975,
+      "rappel": 0.907,
+      "f1": 0.94
+    },
+    "poils": {
+      "n_exemples": 75,
+      "auroc_clip": 0.739,
+      "source": "clip",
+      "seuil_clip": 0.161,
+      "seuil_simple": null,
+      "precision": 0.489,
+      "rappel": 0.907,
+      "f1": 0.636
+    },
+    "bulles": {
+      "n_exemples": 12,
+      "auroc_clip": 0.534,
+      "source": "desactive",
+      "raison": "F1 trop bas",
+      "meilleur_f1": 0.179
+    },
+    "pastille": {
+      "n_exemples": 2,
+      "auroc_clip": 0.724,
+      "source": "desactive",
+      "raison": "trop peu d'exemples",
+      "meilleur_f1": 0.058
+    }
+  },
+  "image_avec_defaut": {
+    "types_actifs": [
+      "regle",
+      "cadre",
+      "poils"
+    ],
+    "precision": 0.66,
+    "rappel": 0.93,
+    "f1": 0.773,
+    "defauts_annotes": 115,
+    "defauts_predits": 162
+  },
+  "note": "seuils choisis et evalues sur les memes images : F1 un peu optimistes"
+}
