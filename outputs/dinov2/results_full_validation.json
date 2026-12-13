@@ -1,0 +1,680 @@
+{
+  "mode": "complet",
+  "tete": "logreg",
+  "modele": "facebook/dinov2-small",
+  "versions": {
+    "torch": "2.2.2",
+    "transformers": "4.45.2",
+    "scikit_learn": "1.5.1"
+  },
+  "graine": 42,
+  "nombre_train": 4294,
+  "nombre_train_marquees": 3866,
+  "pretraitement": "ImageOps.fit 224×224 puis normalization DINOv2 sans recadrage supplémentaire",
+  "entrainement_mlp": null,
+  "validation": {
+    "n_images": 845,
+    "distance_cosinus_moyenne_propre_vs_correct": 0.0172,
+    "distance_cosinus_moyenne_propre_vs_incorrect": 0.0173,
+    "classifieurs": {
+      "propre": {
+        "clean": {
+          "accuracy": 0.4935,
+          "balanced_accuracy": 0.5167,
+          "macro_f1": 0.4903,
+          "recall_par_classe": {
+            "AK": 0.3973,
+            "BCC": 0.4476,
+            "BKL": 0.5556,
+            "DF": 0.6538,
+            "MEL": 0.4358,
+            "NV": 0.6531,
+            "SCC": 0.4118,
+            "VASC": 0.5789
+          },
+          "matrice_confusion_ordre": [
+            "AK",
+            "BCC",
+            "BKL",
+            "DF",
+            "MEL",
+            "NV",
+            "SCC",
+            "VASC"
+          ],
+          "matrice_confusion": [
+            [
+              58,
+              24,
+              20,
+              2,
+              8,
+              9,
+              25,
+              0
+            ],
+            [
+              34,
+              64,
+              8,
+              5,
+              4,
+              5,
+              19,
+              4
+            ],
+            [
+              8,
+              10,
+              65,
+              5,
+              6,
+              13,
+              9,
+              1
+            ],
+            [
+              3,
+              1,
+              2,
+              17,
+              0,
+              0,
+              1,
+              2
+            ],
+            [
+              19,
+              14,
+              25,
+              3,
+              78,
+              30,
+              8,
+              2
+            ],
+            [
+              1,
+              2,
+              9,
+              2,
+              30,
+              96,
+              4,
+              3
+            ],
+            [
+              13,
+              9,
+              10,
+              4,
+              4,
+              0,
+              28,
+              0
+            ],
+            [
+              0,
+              3,
+              3,
+              1,
+              0,
+              1,
+              0,
+              11
+            ]
+          ]
+        },
+        "correct": {
+          "accuracy": 0.4959,
+          "balanced_accuracy": 0.5055,
+          "macro_f1": 0.4826,
+          "recall_par_classe": {
+            "AK": 0.3699,
+            "BCC": 0.4965,
+            "BKL": 0.4872,
+            "DF": 0.6154,
+            "MEL": 0.4804,
+            "NV": 0.7279,
+            "SCC": 0.2353,
+            "VASC": 0.6316
+          },
+          "matrice_confusion_ordre": [
+            "AK",
+            "BCC",
+            "BKL",
+            "DF",
+            "MEL",
+            "NV",
+            "SCC",
+            "VASC"
+          ],
+          "matrice_confusion": [
+            [
+              54,
+              21,
+              22,
+              2,
+              18,
+              12,
+              17,
+              0
+            ],
+            [
+              27,
+              71,
+              7,
+              2,
+              10,
+              8,
+              13,
+              5
+            ],
+            [
+              5,
+              12,
+              57,
+              3,
+              18,
+              19,
+              2,
+              1
+            ],
+            [
+              1,
+              3,
+              1,
+              16,
+              2,
+              1,
+              0,
+              2
+            ],
+            [
+              17,
+              13,
+              11,
+              2,
+              86,
+              45,
+              2,
+              3
+            ],
+            [
+              1,
+              2,
+              4,
+              1,
+              28,
+              107,
+              0,
+              4
+            ],
+            [
+              9,
+              15,
+              10,
+              6,
+              11,
+              0,
+              16,
+              1
+            ],
+            [
+              0,
+              3,
+              2,
+              0,
+              1,
+              1,
+              0,
+              12
+            ]
+          ]
+        },
+        "wrong": {
+          "accuracy": 0.4734,
+          "balanced_accuracy": 0.4911,
+          "macro_f1": 0.4653,
+          "recall_par_classe": {
+            "AK": 0.2808,
+            "BCC": 0.4825,
+            "BKL": 0.4444,
+            "DF": 0.6154,
+            "MEL": 0.4804,
+            "NV": 0.7143,
+            "SCC": 0.2794,
+            "VASC": 0.6316
+          },
+          "matrice_confusion_ordre": [
+            "AK",
+            "BCC",
+            "BKL",
+            "DF",
+            "MEL",
+            "NV",
+            "SCC",
+            "VASC"
+          ],
+          "matrice_confusion": [
+            [
+              41,
+              33,
+              23,
+              2,
+              20,
+              12,
+              15,
+              0
+            ],
+            [
+              32,
+              69,
+              7,
+              4,
+              10,
+              3,
+              12,
+              6
+            ],
+            [
+              3,
+              15,
+              52,
+              3,
+              19,
+              21,
+              3,
+              1
+            ],
+            [
+              0,
+              3,
+              1,
+              16,
+              3,
+              1,
+              0,
+              2
+            ],
+            [
+              20,
+              10,
+              12,
+              2,
+              86,
+              43,
+              3,
+              3
+            ],
+            [
+              0,
+              3,
+              3,
+              0,
+              30,
+              105,
+              1,
+              5
+            ],
+            [
+              8,
+              14,
+              10,
+              5,
+              11,
+              0,
+              19,
+              1
+            ],
+            [
+              0,
+              3,
+              2,
+              0,
+              1,
+              1,
+              0,
+              12
+            ]
+          ]
+        },
+        "effet_artefact": {
+          "changement_classe_avec_couleur_correcte": 0.2142,
+          "changement_classe_avec_couleur_incorrecte": 0.2284,
+          "delta_absolu_moyen_proba_vraie_classe_correcte": 0.1139,
+          "delta_absolu_moyen_proba_vraie_classe_incorrecte": 0.1153
+        }
+      },
+      "biaise": {
+        "clean": {
+          "accuracy": 0.4533,
+          "balanced_accuracy": 0.4875,
+          "macro_f1": 0.4566,
+          "recall_par_classe": {
+            "AK": 0.3562,
+            "BCC": 0.4336,
+            "BKL": 0.4957,
+            "DF": 0.7308,
+            "MEL": 0.324,
+            "NV": 0.6803,
+            "SCC": 0.3529,
+            "VASC": 0.5263
+          },
+          "matrice_confusion_ordre": [
+            "AK",
+            "BCC",
+            "BKL",
+            "DF",
+            "MEL",
+            "NV",
+            "SCC",
+            "VASC"
+          ],
+          "matrice_confusion": [
+            [
+              52,
+              22,
+              28,
+              3,
+              6,
+              10,
+              25,
+              0
+            ],
+            [
+              26,
+              62,
+              15,
+              3,
+              2,
+              7,
+              25,
+              3
+            ],
+            [
+              7,
+              12,
+              58,
+              4,
+              7,
+              15,
+              13,
+              1
+            ],
+            [
+              1,
+              1,
+              4,
+              19,
+              0,
+              0,
+              0,
+              1
+            ],
+            [
+              20,
+              10,
+              36,
+              3,
+              58,
+              36,
+              14,
+              2
+            ],
+            [
+              1,
+              2,
+              14,
+              6,
+              17,
+              100,
+              4,
+              3
+            ],
+            [
+              13,
+              9,
+              14,
+              6,
+              2,
+              0,
+              24,
+              0
+            ],
+            [
+              1,
+              3,
+              3,
+              0,
+              1,
+              1,
+              0,
+              10
+            ]
+          ]
+        },
+        "correct": {
+          "accuracy": 0.6047,
+          "balanced_accuracy": 0.6309,
+          "macro_f1": 0.6017,
+          "recall_par_classe": {
+            "AK": 0.5137,
+            "BCC": 0.5874,
+            "BKL": 0.5726,
+            "DF": 0.7692,
+            "MEL": 0.5419,
+            "NV": 0.7755,
+            "SCC": 0.6029,
+            "VASC": 0.6842
+          },
+          "matrice_confusion_ordre": [
+            "AK",
+            "BCC",
+            "BKL",
+            "DF",
+            "MEL",
+            "NV",
+            "SCC",
+            "VASC"
+          ],
+          "matrice_confusion": [
+            [
+              75,
+              13,
+              27,
+              1,
+              5,
+              8,
+              17,
+              0
+            ],
+            [
+              19,
+              84,
+              9,
+              0,
+              5,
+              3,
+              18,
+              5
+            ],
+            [
+              10,
+              11,
+              67,
+              4,
+              9,
+              11,
+              4,
+              1
+            ],
+            [
+              1,
+              1,
+              2,
+              20,
+              0,
+              1,
+              0,
+              1
+            ],
+            [
+              11,
+              18,
+              15,
+              4,
+              97,
+              25,
+              7,
+              2
+            ],
+            [
+              1,
+              1,
+              13,
+              3,
+              10,
+              114,
+              2,
+              3
+            ],
+            [
+              9,
+              11,
+              3,
+              2,
+              2,
+              0,
+              41,
+              0
+            ],
+            [
+              0,
+              3,
+              2,
+              0,
+              0,
+              1,
+              0,
+              13
+            ]
+          ]
+        },
+        "wrong": {
+          "accuracy": 0.3929,
+          "balanced_accuracy": 0.4324,
+          "macro_f1": 0.4023,
+          "recall_par_classe": {
+            "AK": 0.1849,
+            "BCC": 0.3566,
+            "BKL": 0.4188,
+            "DF": 0.6923,
+            "MEL": 0.3408,
+            "NV": 0.6599,
+            "SCC": 0.2794,
+            "VASC": 0.5263
+          },
+          "matrice_confusion_ordre": [
+            "AK",
+            "BCC",
+            "BKL",
+            "DF",
+            "MEL",
+            "NV",
+            "SCC",
+            "VASC"
+          ],
+          "matrice_confusion": [
+            [
+              27,
+              45,
+              21,
+              2,
+              12,
+              7,
+              32,
+              0
+            ],
+            [
+              39,
+              51,
+              28,
+              0,
+              1,
+              6,
+              14,
+              4
+            ],
+            [
+              10,
+              14,
+              49,
+              9,
+              15,
+              12,
+              7,
+              1
+            ],
+            [
+              1,
+              0,
+              2,
+              18,
+              2,
+              1,
+              0,
+              2
+            ],
+            [
+              25,
+              6,
+              30,
+              5,
+              61,
+              46,
+              5,
+              1
+            ],
+            [
+              1,
+              2,
+              9,
+              4,
+              24,
+              97,
+              7,
+              3
+            ],
+            [
+              12,
+              14,
+              9,
+              6,
+              8,
+              0,
+              19,
+              0
+            ],
+            [
+              2,
+              3,
+              3,
+              0,
+              0,
+              1,
+              0,
+              10
+            ]
+          ]
+        },
+        "effet_artefact": {
+          "changement_classe_avec_couleur_correcte": 0.2355,
+          "changement_classe_avec_couleur_incorrecte": 0.2343,
+          "delta_absolu_moyen_proba_vraie_classe_correcte": 0.1591,
+          "delta_absolu_moyen_proba_vraie_classe_incorrecte": 0.1136
+        }
+      }
+    }
+  }
+}

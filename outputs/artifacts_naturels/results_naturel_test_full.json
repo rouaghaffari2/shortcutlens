@@ -1,0 +1,187 @@
+{
+  "meta": {
+    "piste": "naturel",
+    "split": "test",
+    "classifieur": "logreg",
+    "modele_audite": "propre (entraine sur les vraies images)",
+    "n_images_avec_masque": 339
+  },
+  "lien_artefact_classe_train": {
+    "cadre": {
+      "part_par_classe": {
+        "AK": 0.607,
+        "BCC": 0.526,
+        "BKL": 0.293,
+        "DF": 0.316,
+        "MEL": 0.43,
+        "NV": 0.124,
+        "SCC": 0.439,
+        "VASC": 0.215
+      },
+      "v_cramer": 0.325,
+      "p_valeur": 7.598720014528653e-94
+    },
+    "regle": {
+      "part_par_classe": {
+        "AK": 0.039,
+        "BCC": 0.072,
+        "BKL": 0.105,
+        "DF": 0.052,
+        "MEL": 0.145,
+        "NV": 0.063,
+        "SCC": 0.035,
+        "VASC": 0.099
+      },
+      "v_cramer": 0.136,
+      "p_valeur": 1.6695761952891095e-14
+    }
+  },
+  "interventions": {
+    "cadre": {
+      "n_images": 324,
+      "delta_prob_art": 0.197,
+      "delta_prob_ctrl": 0.144,
+      "ecart_prob_ic95": [
+        -0.0047,
+        0.1121
+      ],
+      "taux_changement_art": 0.4105,
+      "taux_changement_ctrl": 0.2716,
+      "ecart_changement_ic95": [
+        0.0546,
+        0.2219
+      ],
+      "taille_controle_vs_artefact": 0.77,
+      "verdict": "pas de preuve",
+      "accuracy_avant": 0.4537,
+      "accuracy_artefact_efface": 0.4074
+    },
+    "regle": {
+      "n_images": 61,
+      "delta_prob_art": 0.2698,
+      "delta_prob_ctrl": 0.064,
+      "ecart_prob_ic95": [
+        0.0918,
+        0.3083
+      ],
+      "taux_changement_art": 0.3934,
+      "taux_changement_ctrl": 0.1475,
+      "ecart_changement_ic95": [
+        0.08,
+        0.3878
+      ],
+      "taille_controle_vs_artefact": 0.625,
+      "verdict": "utilise",
+      "accuracy_avant": 0.6885,
+      "accuracy_artefact_efface": 0.541
+    }
+  },
+  "robustesse": {
+    "cadre": {
+      "taille_egale": {
+        "n_images": 193,
+        "delta_prob_art": 0.1101,
+        "delta_prob_ctrl": 0.1028,
+        "ecart_prob_ic95": [
+          -0.0558,
+          0.0806
+        ],
+        "taux_changement_art": 0.3005,
+        "taux_changement_ctrl": 0.2176,
+        "ecart_changement_ic95": [
+          -0.0107,
+          0.1835
+        ],
+        "taille_controle_vs_artefact": 1.148,
+        "verdict": "pas de preuve"
+      },
+      "couleur_moyenne": {
+        "n_images": 324,
+        "delta_prob_art": 0.2324,
+        "delta_prob_ctrl": 0.1205,
+        "ecart_prob_ic95": [
+          0.0567,
+          0.1705
+        ],
+        "taux_changement_art": 0.463,
+        "taux_changement_ctrl": 0.2654,
+        "ecart_changement_ic95": [
+          0.1246,
+          0.2741
+        ],
+        "taille_controle_vs_artefact": 0.77,
+        "verdict": "utilise"
+      },
+      "masque_transplante": {
+        "n_images": 324,
+        "delta_prob_vrai_artefact": 0.197,
+        "delta_prob_meme_masque_sans_artefact": 0.299,
+        "ecart_prob_ic95": [
+          -0.1605,
+          -0.0406
+        ],
+        "taux_changement_vrai_artefact": 0.4105,
+        "taux_changement_meme_masque_sans_artefact": 0.4506,
+        "ecart_changement_ic95": [
+          -0.1278,
+          0.0458
+        ],
+        "verdict": "pas de preuve"
+      }
+    },
+    "regle": {
+      "taille_egale": {
+        "n_images": 31,
+        "delta_prob_art": 0.2124,
+        "delta_prob_ctrl": 0.103,
+        "ecart_prob_ic95": [
+          -0.029,
+          0.2593
+        ],
+        "taux_changement_art": 0.3226,
+        "taux_changement_ctrl": 0.1935,
+        "ecart_changement_ic95": [
+          -0.0607,
+          0.3449
+        ],
+        "taille_controle_vs_artefact": 1.1,
+        "verdict": "pas de preuve"
+      },
+      "couleur_moyenne": {
+        "n_images": 61,
+        "delta_prob_art": 0.2292,
+        "delta_prob_ctrl": 0.0867,
+        "ecart_prob_ic95": [
+          0.0444,
+          0.2818
+        ],
+        "taux_changement_art": 0.4098,
+        "taux_changement_ctrl": 0.1803,
+        "ecart_changement_ic95": [
+          0.0886,
+          0.4
+        ],
+        "taille_controle_vs_artefact": 0.625,
+        "verdict": "utilise"
+      },
+      "masque_transplante": {
+        "n_images": 61,
+        "delta_prob_vrai_artefact": 0.2698,
+        "delta_prob_meme_masque_sans_artefact": 0.3404,
+        "ecart_prob_ic95": [
+          -0.1835,
+          0.0706
+        ],
+        "taux_changement_vrai_artefact": 0.3934,
+        "taux_changement_meme_masque_sans_artefact": 0.5082,
+        "ecart_changement_ic95": [
+          -0.2687,
+          0.0613
+        ],
+        "verdict": "pas de preuve"
+      }
+    }
+  },
+  "accuracy_avec_sans_artefact": {},
+  "note": "controle = meme nombre de pixels efface ailleurs (hors artefact et hors centre)"
+}

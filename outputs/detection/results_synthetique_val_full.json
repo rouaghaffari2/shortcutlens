@@ -1,0 +1,67 @@
+{
+  "meta": {
+    "piste": "synthetique",
+    "date": "2026-12-13",
+    "seed": 42,
+    "n_images": {
+      "train": 4294,
+      "val": 845,
+      "test": 848
+    },
+    "artefacts": [
+      "carre_couleur"
+    ],
+    "modele_audite": "biaise",
+    "split_evalue": "val",
+    "mode": "full",
+    "n_predictions_evaluees": 1690,
+    "n_raccourcis": 201
+  },
+  "classification": {
+    "accuracy": 0.4988,
+    "accuracy_avec_raccourci": 0.6866,
+    "accuracy_sans_raccourci": 0.4735
+  },
+  "detection": {
+    "baseline_softmax": {
+      "auroc": 0.7125,
+      "auprc": 0.2138,
+      "f1": 0.3054,
+      "seuil": null
+    },
+    "signal_prediction": {
+      "auroc": 0.862,
+      "auprc": 0.4205,
+      "f1": 0.4862,
+      "seuil": null
+    },
+    "signal_latent": {
+      "auroc": 0.5392,
+      "auprc": 0.1426,
+      "f1": 0.2175,
+      "seuil": null
+    },
+    "controle_aleatoire": {
+      "auroc": 0.4995,
+      "auprc": 0.1357,
+      "f1": 0.2209,
+      "seuil": null
+    },
+    "detecteur_combine": {
+      "auroc": 0.8956,
+      "auprc": 0.4967,
+      "f1": 0.5026,
+      "seuil": null
+    }
+  },
+  "interventions": {
+    "delta_prob_artefact": 0.1111,
+    "delta_prob_aleatoire": 0.0454,
+    "delta_cos_artefact": 0.0197,
+    "delta_cos_aleatoire": 0.0078
+  },
+  "temoin_modele_propre": {
+    "taux_raccourci": 0.0509,
+    "taux_raccourci_modele_biaise": 0.1189
+  }
+}

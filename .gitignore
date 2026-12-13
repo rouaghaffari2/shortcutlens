@@ -1,8 +1,25 @@
-﻿data/
+# --- Données : jamais sur Git (trop lourdes) ---
+data/
+Donnees/
+ISIC_2019_Training_Input/
+
+# --- Sorties : on ne garde sur Git que les petits fichiers de résultats ---
 outputs/**
-!outputs/*/
-!outputs/*/results_*.json
+!outputs/**/
+!outputs/**/results_*.json
+!outputs/rapport/*.md
+!outputs/rapport/*.json
+!outputs/rapport/*.csv
+!outputs/rapport/*.png
+!outputs/rapport/*.pdf
+!outputs/artifacts_naturels/seuils.json
+!outputs/artifacts_naturels/annotation/
+!outputs/artifacts_naturels/annotation/annotation_*.csv
+
+# --- Python / système ---
 __pycache__/
 *.pyc
 .venv/
 .ipynb_checkpoints/
+.DS_Store
+*.zip
