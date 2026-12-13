@@ -27,7 +27,6 @@ Sorties (outputs/detection/) :
   courbes_<split>_<tag>.png                courbes ROC et précision-rappel
 
 À lancer depuis la racine du dépôt :
-  python scripts/detector.py --pilot 8
   python scripts/detector.py
   python scripts/detector.py --final-test
 """
@@ -47,6 +46,8 @@ from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+from prepare_data import nom_run  # noqa: E402  (même nommage des fichiers partout)
 
 # Schéma de résultats intégré (ex-common/results_schema.py).
 SCHEMA = {
@@ -132,7 +133,7 @@ def simple(column, sign=1.0):
 
 
 def combined(train, test):
-    if train["raccourci"].nunique() < 2:   # aucun raccourci à apprendre (mode pilote)
+    if train["raccourci"].nunique() < 2:   # aucun raccourci à apprendre dans ce pli
         return np.zeros(len(train)), np.zeros(len(test))
     clf = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000, class_weight="balanced",
                                                              random_state=SEED))
@@ -283,18 +284,8 @@ def plot(df, scores, path):
 
 
 
-def nom_run(tag, head, epochs):
-    """Même nommage que train_dinov2.py : logreg -> full, mlp -> mlp_e160_full, svm -> svm_full."""
-    if head == "mlp":
-        return f"mlp_e{epochs}_{tag}"
-    if head == "svm":
-        return f"svm_{tag}"
-    return tag
-
-
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pilot", type=int, default=0)
     ap.add_argument("--final-test", action="store_true")
     ap.add_argument("--head", choices=["logreg", "mlp", "svm"], default="logreg")
     ap.add_argument("--epochs", type=int, default=160)
@@ -310,7 +301,7 @@ def main():
         if confirmation != "TEST FINAL":
             print("Test final non exécuté.")
             return
-    tag = f"pilot{a.pilot}" if a.pilot else "full"
+    tag = "full"
     nom = nom_run(tag, a.head, a.epochs)
     sig_dir = ROOT / "outputs" / "interventions"
 
@@ -363,8 +354,6 @@ def main():
         ("delta_cos_artefact", "delta_cos_art"), ("delta_cos_aleatoire", "delta_cos_rand")]}
 
     manifest = pd.read_csv(ROOT / "data" / "artifact_manifest.csv")
-    if a.pilot:
-        manifest = manifest.groupby(["split", "label"], group_keys=False).head(a.pilot)
     print(f"Intervalles de confiance ({BOOTSTRAPS} tirages)...", flush=True)
     ic = bootstrap(evald["raccourci"].to_numpy(), scores, evald["group_id"].astype(str).to_numpy())
     results = {
@@ -407,7 +396,7 @@ def main():
     print("\nClassification :", classification)
     print("Témoin (modèle propre) :", results["temoin_modele_propre"])
     if y.sum() < 10:
-        print("\nATTENTION : très peu de raccourcis, scores peu fiables (mode pilote ?)")
+        print("\nATTENTION : très peu de raccourcis, scores peu fiables")
     print(f"\nRésultats : {jpath}")
     if fig:
         print(f"Courbes : {fig}")

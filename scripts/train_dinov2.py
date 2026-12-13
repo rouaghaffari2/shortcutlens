@@ -28,7 +28,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from transformers import AutoImageProcessor, AutoModel
 
-from prepare_data import COLORS, prepare_image, photo_path, resolve_cache_tag
+from prepare_data import COLORS, cosine_distance, prepare_image, photo_path, resolve_cache_tag
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_ID = "facebook/dinov2-small"
@@ -273,12 +273,6 @@ def plot_mlp_loss_curves(info, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(destination)
     return canvas
-
-
-def cosine_distance(A, B):
-    numerator = np.einsum("ij,ij->i", A, B)
-    denominator = np.maximum(np.linalg.norm(A, axis=1) * np.linalg.norm(B, axis=1), 1e-12)
-    return 1.0 - numerator / denominator
 
 
 def evaluate(df, split, models, encoder, processor, device, batch_size, cache_tag, output_dir, run_tag):

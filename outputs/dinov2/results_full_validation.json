@@ -1,5 +1,6 @@
 {
   "mode": "complet",
+  "tete": "logreg",
   "modele": "facebook/dinov2-small",
   "versions": {
     "torch": "2.15.0+cpu",
@@ -10,6 +11,7 @@
   "nombre_train": 4294,
   "nombre_train_marquees": 3866,
   "pretraitement": "ImageOps.fit 224×224 puis normalization DINOv2 sans recadrage supplémentaire",
+  "entrainement_mlp": null,
   "validation": {
     "n_images": 845,
     "distance_cosinus_moyenne_propre_vs_correct": 0.0172,

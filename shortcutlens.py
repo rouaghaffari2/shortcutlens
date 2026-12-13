@@ -25,13 +25,10 @@ CLASSIFIEUR = {"head": "logreg", "epochs": 160}
 
 
 def nom_run():
-    """Même nommage que train_dinov2.py : logreg -> full, mlp -> mlp_e160_full, svm -> svm_full."""
-    head = CLASSIFIEUR["head"]
-    if head == "mlp":
-        return f"mlp_e{CLASSIFIEUR['epochs']}_full"
-    if head == "svm":
-        return "svm_full"
-    return "full"
+    """Nom des fichiers du classifieur choisi (même règle que tous les scripts)."""
+    sys.path.insert(0, str(SCRIPTS))
+    from prepare_data import nom_run as regle
+    return regle("full", CLASSIFIEUR["head"], CLASSIFIEUR["epochs"])
 
 
 def options_head():
@@ -115,9 +112,9 @@ def chaine_complete():
         ("Analyse : le modèle triche-t-il ?", "analyze_shortcuts", options_head()),
         ("Analyse : score couleur (TV)", "analyze_shortcuts", ["signal", *options_head()]),
         ("Détecteur ShortcutLens", "detector", options_head()),
-        ("Partie 2 : détection des artefacts naturels", "artefacts_naturels", ["detect"]),
-        ("Partie 2 : réglage des seuils", "artefacts_naturels", ["calibrate"]),
-        ("Partie 2 : appliquer les nouveaux seuils", "artefacts_naturels", ["detect"]),
+        ("Partie 2 : détection des artefacts naturels", "artifacts_naturels", ["detect"]),
+        ("Partie 2 : réglage des seuils", "artifacts_naturels", ["calibrate"]),
+        ("Partie 2 : appliquer les nouveaux seuils", "artifacts_naturels", ["detect"]),
         ("Partie 2 : interventions naturelles", "interventions_naturels", options_head()),
     ]
     bilan = []
@@ -236,7 +233,7 @@ def main():
         elif choix == "6":
             etat()
         elif choix == "7":
-            lancer("artefacts_naturels", "detect")
+            lancer("artifacts_naturels", "detect")
         elif choix == "8":
             try:
                 lot = input("Lot : 1 = premier lot, 2 = lot extra [1] : ").strip() or "1"
@@ -244,9 +241,9 @@ def main():
             except (KeyboardInterrupt, EOFError):
                 continue
             arguments = ([] if lot == "1" else ["extra"]) + (["verifier"] if mode == "2" else [])
-            lancer("artefacts_naturels", "annotate", *arguments)
+            lancer("artifacts_naturels", "annotate", *arguments)
         elif choix == "9":
-            lancer("artefacts_naturels", "calibrate")
+            lancer("artifacts_naturels", "calibrate")
         elif choix == "10":
             if not (NATURELS / "artifacts_naturels_full.csv").is_file():
                 print("Artefacts naturels absents : lance d'abord le choix 7.")

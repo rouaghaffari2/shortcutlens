@@ -11,10 +11,9 @@ Vérité terrain (connue grâce à l'image propre, que le détecteur ne voit pas
   raccourci = 1 si le modèle prédit la classe de la COULEUR sur l'image
               marquée, alors qu'il ne la prédit pas sur l'image propre.
 
-Utilise les modèles produits par scripts/train_dinov2.py (même --pilot).
+Utilise les modèles produits par scripts/train_dinov2.py (même --head).
 
 À lancer depuis la racine du dépôt :
-  python scripts/interventions.py --pilot 8     
   python scripts/interventions.py               
   python scripts/interventions.py --final-test 
 """
@@ -32,7 +31,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from prepare_data import BOX, COLORS, SIZE, prepare_image, photo_path
+from prepare_data import BOX, COLORS, SIZE, cosine_distance, nom_run, prepare_image, photo_path
 
 
 # Fonctions de masquage intégrées, initialement dans common/masking.py.
@@ -173,12 +172,6 @@ def embed_all(frame, variant, encoder, cache_dir):
     return {v: np.concatenate(parts[v]) for v in VERSIONS}
 
 
-def cosine_distance(A, B):
-    num = np.einsum("ij,ij->i", A, B)
-    den = np.maximum(np.linalg.norm(A, axis=1) * np.linalg.norm(B, axis=1), 1e-12)
-    return 1.0 - num / den
-
-
 def signals_for(frame, variant, E, clf, model_name):
     """Tableau des signaux pour un modèle et une version (correct / wrong)."""
     classes = list(clf.classes_)
@@ -235,26 +228,14 @@ def summary(sig):
 
 
 
-def nom_run(tag, head, epochs):
-    """Même nommage que train_dinov2.py : logreg -> full, mlp -> mlp_e160_full, svm -> svm_full."""
-    if head == "mlp":
-        return f"mlp_e{epochs}_{tag}"
-    if head == "svm":
-        return f"svm_{tag}"
-    return tag
-
-
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--pilot", type=int, default=0, help="même valeur que pour train_dinov2.py")
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--head", choices=["logreg", "mlp", "svm"], default="logreg",
                    help="classifieur entraîné avec train_dinov2.py")
     p.add_argument("--epochs", type=int, default=160, help="epochs du MLP (même valeur que train_dinov2.py)")
     p.add_argument("--final-test", action="store_true", help="test indépendant, une seule fois à la fin")
     a = p.parse_args()
-    if a.pilot and a.final_test:
-        p.error("pas de --final-test avec --pilot")
 
     # Une commande directe sans paramètres ne doit pas recalculer silencieusement DINOv2.
     if len(sys.argv) == 1:
@@ -285,10 +266,7 @@ def main():
             return
 
     df = pd.read_csv(ROOT / "data" / "artifact_manifest.csv")
-    if a.pilot:
-        df = df.groupby(["split", "label"], group_keys=False).head(a.pilot)
-        print("ATTENTION : mode pilote, scores non représentatifs !")
-    tag = f"pilot{a.pilot}" if a.pilot else "full"
+    tag = "full"
     nom = nom_run(tag, a.head, a.epochs)
     split = "test" if a.final_test else "val"
 

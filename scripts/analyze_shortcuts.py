@@ -31,7 +31,7 @@ import pandas as pd
 from PIL import Image, ImageDraw, ImageFont
 from sklearn.metrics import average_precision_score, roc_auc_score
 
-from prepare_data import resolve_cache_tag
+from prepare_data import nom_run, resolve_cache_tag
 
 ROOT = Path(__file__).resolve().parents[1]
 IN_DIR = ROOT / "outputs" / "dinov2"
@@ -355,7 +355,6 @@ def main_overview():
 
 # --- Audit complémentaire TV : ex-audit_signal_shortcutlens.py ---
 MODEL_ID = "facebook/dinov2-small"
-CLASSES = ["AK", "BCC", "BKL", "DF", "MEL", "NV", "SCC", "VASC"]
 
 
 def expected_cache(root):
@@ -390,27 +389,13 @@ def read_embeddings(folder, expected_images):
     return np.concatenate(vectors)
 
 
-def audit_get_font(size, bold=False):
-    candidates = (
-        ["DejaVuSans-Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]
-        if bold else
-        ["DejaVuSans.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf"]
-    )
-    for name in candidates:
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            pass
-    return ImageFont.load_default()
-
-
 def save_histogram(values, file):
     """Histogramme partage en intervalles de TV = 0 a 1 ; aucune autre dependance."""
     w, h = 1040, 620
     canvas = Image.new("RGB", (w, h), "white")
     draw = ImageDraw.Draw(canvas)
-    draw.text((64, 34), "ShortcutLens : sensibilite aux changements de couleur", fill="#17253A", font=audit_get_font(27, True))
-    draw.text((64, 76), "Validation uniquement, variantes de couleur a meme position", fill="#596678", font=audit_get_font(18))
+    draw.text((64, 34), "ShortcutLens : sensibilite aux changements de couleur", fill="#17253A", font=get_font(27, True))
+    draw.text((64, 76), "Validation uniquement, variantes de couleur a meme position", fill="#596678", font=get_font(18))
     bins = np.linspace(0, 1, 21)
     hist = {name: np.histogram(arr, bins=bins)[0] for name, arr in values.items()}
     maximum = max(int(x.max()) for x in hist.values())
@@ -421,7 +406,7 @@ def save_histogram(values, file):
     for i in range(21):
         x = left + i / 20 * (right - left)
         if i % 4 == 0:
-            draw.text((x - 12, bottom + 12), f"{i / 20:.1f}", fill="#4C5B6E", font=audit_get_font(16))
+            draw.text((x - 12, bottom + 12), f"{i / 20:.1f}", fill="#4C5B6E", font=get_font(16))
     for idx, (name, counts) in enumerate(hist.items()):
         for i, count in enumerate(counts):
             bw = (right - left) / 20
@@ -432,8 +417,8 @@ def save_histogram(values, file):
     for i, name in enumerate(values):
         x = 225 + i * 360
         draw.rectangle((x, 110, x + 24, 132), fill=colors[name])
-        draw.text((x + 36, 109), f"Modele {name}", fill="#243043", font=audit_get_font(17))
-    draw.text((290, 574), "Distance TV entre predictions : 0 = identiques, 1 = tres differentes", fill="#556579", font=audit_get_font(16))
+        draw.text((x + 36, 109), f"Modele {name}", fill="#243043", font=get_font(17))
+    draw.text((290, 574), "Distance TV entre predictions : 0 = identiques, 1 = tres differentes", fill="#556579", font=get_font(16))
     canvas.save(file)
 
 
@@ -560,7 +545,7 @@ def main():
     commun.add_argument("--epochs", type=int, default=160)
     options, reste = commun.parse_known_args(sys.argv[1:])
     sys.argv = [sys.argv[0], *reste]
-    NOM = {"mlp": f"mlp_e{options.epochs}_full", "svm": "svm_full"}.get(options.head, "full")
+    NOM = nom_run("full", options.head, options.epochs)
     if NOM != "full":
         OUT_DIR = ROOT / "outputs" / "analysis" / NOM
     if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):

@@ -3,19 +3,19 @@
 # Un seul fichier, trois sous-commandes :
 #
 #   detect     trouve les artefacts (methodes simples OpenCV + CLIP) et leurs masques
-#              python scripts/artefacts_naturels.py detect
-#              python scripts/artefacts_naturels.py detect --annotation-extra 60   (60 images de plus a annoter)
-#              python scripts/artefacts_naturels.py detect --no-clip               (sans CLIP)
+#              python scripts/artifacts_naturels.py detect
+#              python scripts/artifacts_naturels.py detect --annotation-extra 60   (60 images de plus a annoter)
+#              python scripts/artifacts_naturels.py detect --no-clip               (sans CLIP)
 #
 #   annotate   annotation a la main (ou verification d'une annotation existante)
-#              python scripts/artefacts_naturels.py annotate                 (premier lot)
-#              python scripts/artefacts_naturels.py annotate extra           (deuxieme lot)
-#              python scripts/artefacts_naturels.py annotate verifier        (relire le premier lot)
-#              python scripts/artefacts_naturels.py annotate extra verifier  (relire le deuxieme lot)
+#              python scripts/artifacts_naturels.py annotate                 (premier lot)
+#              python scripts/artifacts_naturels.py annotate extra           (deuxieme lot)
+#              python scripts/artifacts_naturels.py annotate verifier        (relire le premier lot)
+#              python scripts/artifacts_naturels.py annotate extra verifier  (relire le deuxieme lot)
 #              touches : r=regle e=encre c=cadre p=poils b=bulles s=pastille, Entree, - = aucun, q = quitter
 #
 #   calibrate  regle les seuils (source CLIP / simple / les deux) a partir de l'annotation
-#              python scripts/artefacts_naturels.py calibrate
+#              python scripts/artifacts_naturels.py calibrate
 #              -> outputs/artifacts_naturels/seuils.json, lu ensuite par "detect"
 #              (seuils choisis et evalues sur les memes images : F1 un peu optimistes)
 #
@@ -353,7 +353,7 @@ def preparer_annotation(res, df, n=200, nom="a_remplir", hasard=False):
 
 
 def main_detect():
-    parser = argparse.ArgumentParser(prog="artefacts_naturels.py detect")
+    parser = argparse.ArgumentParser(prog="artifacts_naturels.py detect")
     parser.add_argument("--pilot", type=int, default=0)
     parser.add_argument("--no-clip", action="store_true")
     parser.add_argument("--n-annotation", type=int, default=200)
@@ -429,7 +429,7 @@ def auc(y, s):
 
 
 def main_calibrate():
-    parser = argparse.ArgumentParser(prog="artefacts_naturels.py calibrate")
+    parser = argparse.ArgumentParser(prog="artifacts_naturels.py calibrate")
     complet = DOSSIER / "artifacts_naturels_full.csv"
     parser.add_argument("--resultats", default=str(complet if complet.exists() else DOSSIER / "artifacts_naturels_pilot8.csv"))
     args = parser.parse_args()
@@ -503,7 +503,7 @@ def main_calibrate():
           f"precision {global_['precision']}  rappel {global_['rappel']}  F1 {global_['f1']}")
     print("Types desactives :", [t for t in TYPES if t not in actifs] or "aucun")
     print("\nSeuils enregistres :", DOSSIER / "seuils.json")
-    print("Ensuite : python scripts/artefacts_naturels.py detect   (utilise ces seuils)")
+    print("Ensuite : python scripts/artifacts_naturels.py detect   (utilise ces seuils)")
 
 # ======================================================================
 # ANNOTATE : annotation / verification a la main
@@ -603,7 +603,7 @@ def main_annotate():
 def main():
     commandes = {"detect": main_detect, "calibrate": main_calibrate, "annotate": main_annotate}
     if len(sys.argv) < 2 or sys.argv[1] not in commandes:
-        print("Usage : python scripts/artefacts_naturels.py [detect|annotate|calibrate] ...")
+        print("Usage : python scripts/artifacts_naturels.py [detect|annotate|calibrate] ...")
         print("Voir l'en-tete du fichier pour les options.")
         sys.exit(1)
     commande = sys.argv.pop(1)

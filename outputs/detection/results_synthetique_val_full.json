@@ -12,6 +12,7 @@
       "carre_couleur"
     ],
     "modele_audite": "biaise",
+    "classifieur": "logreg",
     "split_evalue": "val",
     "mode": "full",
     "n_predictions_evaluees": 1690,
@@ -26,32 +27,115 @@
     "baseline_softmax": {
       "auroc": 0.7089,
       "auprc": 0.2057,
-      "f1": 0.3053,
-      "seuil": NaN
+      "f1": 0.2967,
+      "seuil": 0.233308
     },
     "signal_prediction": {
       "auroc": 0.8611,
       "auprc": 0.4172,
-      "f1": 0.511,
-      "seuil": NaN
+      "f1": 0.5056,
+      "seuil": 0.253795
     },
     "signal_latent": {
       "auroc": 0.5352,
       "auprc": 0.1396,
-      "f1": 0.211,
-      "seuil": NaN
+      "f1": 0.2056,
+      "seuil": 0.01495
     },
     "controle_aleatoire": {
       "auroc": 0.5028,
       "auprc": 0.134,
-      "f1": 0.2235,
-      "seuil": NaN
+      "f1": 0.2199,
+      "seuil": 0.023178
     },
     "detecteur_combine": {
-      "auroc": 0.8928,
-      "auprc": 0.4595,
-      "f1": 0.5093,
-      "seuil": NaN
+      "auroc": 0.8897,
+      "auprc": 0.4642,
+      "f1": 0.4848,
+      "seuil": 0.697038
+    },
+    "reference_couleur": {
+      "auroc": 0.8471,
+      "auprc": 0.3624,
+      "f1": 0.4724,
+      "seuil": 0.440037
+    }
+  },
+  "intervalles_confiance": {
+    "methode": "bootstrap par lésion (group_id), 1000 tirages",
+    "auroc_ic95": {
+      "baseline_softmax": [
+        0.6695,
+        0.7446
+      ],
+      "signal_prediction": [
+        0.8315,
+        0.8903
+      ],
+      "signal_latent": [
+        0.4847,
+        0.5879
+      ],
+      "controle_aleatoire": [
+        0.4569,
+        0.547
+      ],
+      "detecteur_combine": [
+        0.8689,
+        0.9096
+      ],
+      "reference_couleur": [
+        0.8205,
+        0.8761
+      ]
+    },
+    "auprc_ic95": {
+      "baseline_softmax": [
+        0.171,
+        0.2528
+      ],
+      "signal_prediction": [
+        0.3427,
+        0.5005
+      ],
+      "signal_latent": [
+        0.1077,
+        0.1958
+      ],
+      "controle_aleatoire": [
+        0.1086,
+        0.1684
+      ],
+      "detecteur_combine": [
+        0.3828,
+        0.5588
+      ],
+      "reference_couleur": [
+        0.3059,
+        0.433
+      ]
+    },
+    "ecart_auroc_shortcutlens_moins_methode_ic95": {
+      "baseline_softmax": [
+        0.1419,
+        0.2224
+      ],
+      "signal_prediction": [
+        0.0106,
+        0.047
+      ],
+      "signal_latent": [
+        0.3014,
+        0.4055
+      ],
+      "controle_aleatoire": [
+        0.3378,
+        0.4361
+      ],
+      "reference_couleur": [
+        0.0117,
+        0.0703
+      ]
     }
   },
   "interventions": {

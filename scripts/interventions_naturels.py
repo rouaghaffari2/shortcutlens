@@ -4,7 +4,7 @@
 # images (sans carre de couleur), donc avec leurs vrais artefacts.
 # Pour chaque image du split qui a un artefact (avec un masque) :
 #   1. image d'origine                  -> prediction, embedding
-#   2. artefact EFFACE (common/masking) -> la prediction change-t-elle ?
+#   2. artefact EFFACE (mask de interventions.py) -> la prediction change-t-elle ?
 #   3. controle : on efface autant de pixels AILLEURS (hors artefact, hors centre)
 # Si effacer l'artefact change beaucoup plus que le controle, le modele s'en sert.
 #
@@ -19,7 +19,7 @@
 #     taille) et on l'efface sur une autre image qui n'a PAS cet artefact. Si le modele
 #     change autant d'avis, l'effet venait de la quantite effacee, pas de l'artefact.
 #
-# Utilisation (depuis la racine du projet), apres artefacts_naturels.py detect :
+# Utilisation (depuis la racine du projet), apres artifacts_naturels.py detect :
 #   python scripts/interventions_naturels.py               (regression logistique)
 #   python scripts/interventions_naturels.py --head mlp
 #   python scripts/interventions_naturels.py --final-test  (une seule fois, a la fin)
@@ -40,8 +40,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from interventions import Dinov2Encoder, cosine_distance, mask, nom_run
-from prepare_data import SIZE, photo_path, prepare_image
+from interventions import Dinov2Encoder, mask
+from prepare_data import SIZE, cosine_distance, nom_run, photo_path, prepare_image
 
 SEED = 42
 DOSSIER = ROOT / "outputs" / "artifacts_naturels"
